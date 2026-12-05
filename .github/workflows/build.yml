@@ -48,7 +48,7 @@ jobs:
       - name: Save log to logs branch
         if: always()
         run: |
-          grep -v '^#     ' build.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400 | tail -n 200 > /tmp/build_tail.log || true
+          sed 's/\x1b\[[0-9;]*m//g' build.log | grep -v '^#     ' | cut -c1-400 | tail -n 150 > /tmp/build_tail.log || true
           git config user.name github-actions
           git config user.email actions@github.com
           git checkout --orphan logs-tmp
