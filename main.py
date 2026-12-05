@@ -110,9 +110,9 @@ class PC2APKApp(App):
         root = BoxLayout(orientation="vertical", padding=12, spacing=8)
         self.src = field("Game folder / .zip / .exe", DEFAULT_SRC)
         self.out = field("Output folder", DEFAULT_OUT)
-        self.name = field("Project name (optional)")
+        self.proj_name = field("Project name (optional)")
         self.maxmb = field("Max MB to copy (default 300)", "300")
-        for w in (self.src, self.out, self.name, self.maxmb):
+        for w in (self.src, self.out, self.proj_name, self.maxmb):
             root.add_widget(w)
 
         row = BoxLayout(size_hint_y=None, height=110, spacing=8)
@@ -144,7 +144,7 @@ class PC2APKApp(App):
     def _bg(self, mode):
         self.log.text = "Working..."
         src, out = self.src.text.strip(), self.out.text.strip()
-        name = self.name.text.strip() or None
+        name = self.proj_name.text.strip() or None
         try:
             mb = int(self.maxmb.text.strip() or "300")
         except ValueError:
