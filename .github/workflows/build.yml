@@ -23,6 +23,17 @@ jobs:
             cmake libffi-dev libssl-dev
       - name: Python deps
         run: pip install buildozer "cython==0.29.36" virtualenv
+      - name: Patch buildozer (skip preview build-tools)
+        run: |
+          python - <<'PY'
+          import buildozer.targets.android as a
+          p = a.__file__
+          s = open(p).read()
+          old = "            version = package_name.split(';')[1]\n"
+          new = old + "            if any(t in version for t in ('rc', 'alpha', 'beta')):\n                continue\n"
+          assert s.count(old) == 1
+          open(p, 'w').write(s.replace(old, new))
+          PY
       - name: Cache buildozer
         uses: actions/cache@v4
         with:
