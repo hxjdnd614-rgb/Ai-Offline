@@ -4,6 +4,9 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -28,7 +31,21 @@ jobs:
             .buildozer
           key: buildozer-${{ hashFiles('buildozer.spec') }}
       - name: Build
-        run: buildozer -v android debug
+        run: |
+          set -o pipefail
+          buildozer -v android debug 2>&1 | tee build.log
+      - name: Save log to logs branch
+        if: always()
+        run: |
+          tail -n 300 build.log > /tmp/build_tail.log || true
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git checkout --orphan logs-tmp
+          git rm -rf . -q
+          cp /tmp/build_tail.log build_tail.log
+          git add build_tail.log
+          git commit -q -m "build log"
+          git push -f origin logs-tmp:logs
       - uses: actions/upload-artifact@v4
         with:
           name: PC2APK-apk
