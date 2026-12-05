@@ -14,32 +14,75 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 from kivy.utils import platform
 
-from pc2apk import pipeline
+try:
+    from pc2apk import pipeline
+    IMPORT_ERR = None
+except Exception:
+    pipeline = None
+    IMPORT_ERR = traceback.format_exc()
+
+
+def write_crash(text):
+    """Save the error where the user can read it, and also return it."""
+    for d in ("/storage/emulated/0/Download", os.path.expanduser("~"), "."):
+        try:
+            with open(os.path.join(d, "pc2apk_crash.txt"), "w", encoding="utf-8") as f:
+                f.write(text)
+            break
+        except Exception:
+            continue
+    return text
 
 DEFAULT_SRC = "/storage/emulated/0/Download/game"  # folder, .zip or .exe
 DEFAULT_OUT = "/storage/emulated/0/Download/pc2apk_out"
 
 
+def sdk_int():
+    try:
+        from jnius import autoclass
+        return autoclass("android.os.Build$VERSION").SDK_INT
+    except Exception:
+        return 0
+
+
+def has_all_files_access():
+    if platform != "android":
+        return True
+    try:
+        from jnius import autoclass
+        if sdk_int() >= 30:
+            return bool(autoclass("android.os.Environment").isExternalStorageManager())
+        return True
+    except Exception:
+        return False
+
+
 def ask_all_files_permission():
+    """Never leaves the app dead: on_pause returns True so Android keeps it alive."""
     if platform != "android":
         return
     try:
         from jnius import autoclass
-        from android import api_version
-        if api_version >= 30:
+        if sdk_int() >= 30:
+            if has_all_files_access():
+                return
             Intent = autoclass("android.content.Intent")
             Settings = autoclass("android.provider.Settings")
             Uri = autoclass("android.net.Uri")
             act = autoclass("org.kivy.android.PythonActivity").mActivity
-            i = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-            i.setData(Uri.parse("package:" + act.getPackageName()))
-            act.startActivity(i)
+            try:
+                i = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+                i.setData(Uri.parse("package:" + act.getPackageName()))
+                act.startActivity(i)
+            except Exception:
+                # Some phones (e.g. Infinix/Transsion) lack the per-app screen
+                act.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
         else:
             from android.permissions import request_permissions, Permission
             request_permissions([Permission.READ_EXTERNAL_STORAGE,
                                  Permission.WRITE_EXTERNAL_STORAGE])
     except Exception:
-        pass
+        traceback.print_exc()
 
 
 def field(hint, text=""):
@@ -49,6 +92,20 @@ def field(hint, text=""):
 
 class PC2APKApp(App):
     def build(self):
+        try:
+            if IMPORT_ERR:
+                raise RuntimeError(IMPORT_ERR)
+            return self._build()
+        except Exception:
+            err = write_crash(traceback.format_exc())
+            lab = Label(text="ERROR (also saved to Download/pc2apk_crash.txt):\n\n" + err,
+                        halign="left", valign="top", font_size="12sp")
+            lab.bind(width=lambda i, w: setattr(i, "text_size", (w, None)))
+            sv = ScrollView()
+            sv.add_widget(lab)
+            return sv
+
+    def _build(self):
         Window.softinput_mode = "below_target"
         root = BoxLayout(orientation="vertical", padding=12, spacing=8)
         self.src = field("Game folder / .zip / .exe", DEFAULT_SRC)
@@ -75,6 +132,14 @@ class PC2APKApp(App):
 
     def perm(self, *_):
         ask_all_files_permission()
+
+    # Without these, Kivy stops the app when it goes to Settings / file picker.
+    def on_pause(self):
+        return True
+
+    def on_resume(self):
+        if has_all_files_access():
+            self.log.text = "Permission OK. Ready."
 
     def _bg(self, mode):
         self.log.text = "Working..."
