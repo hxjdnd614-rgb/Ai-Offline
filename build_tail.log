@@ -1,0 +1,150 @@
+[DEBUG]:   Remove directory and subdirectory src/main/assets
+[DEBUG]:   Create directory src/main/assets
+# Detected old url/branch (https://github.com/kivy/python-for-android.git/(no), deleting...
+# Remove directory and subdirectory /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/platform/python-for-android
+# Run 'git clone -b v2024.01.21 --single-branch https://github.com/kivy/python-for-android.git python-for-android' ...
+# Cwd /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/platform
+# Run '/opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pip install -q --user appdirs colorama>=0.3.3 jinja2 sh>=1.10, <2.0; sys_platform!="win32" build toml packaging setuptools' ...
+# Cwd None
+# Apache ANT found at /home/runner/.buildozer/android/platform/apache-ant-1.9.4
+# Android SDK found at /home/runner/.buildozer/android/platform/android-sdk
+# Recommended android's NDK version by p4a is: 25b
+# Android NDK found at /home/runner/.buildozer/android/platform/android-ndk-r25b
+# Run '/opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pythonforandroid.toolchain aab -h --color=always --storage-dir=/home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/platform/build-arm64-v8a --ndk-api=24 --ignore-setup-py --debug' ...
+# Cwd /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/platform/python-for-android
+# Check application requirements
+# Compile platform
+# Run '/opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pythonforandroid.toolchain create --dist_name=pc2apkofflineai --bootstrap=sdl2 --requirements=python3==3.11.5,hostpython3==3.11.5,kivy==2.3.0,pyjnius,android --arch=arm64-v8a --copy-libs --color=always --storage-dir=/home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/platform/build-arm64-v8a --ndk-api=24 --ignore-setup-py --debug'
+# Cwd /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/platform/python-for-android
+# Build the application #2
+# Copy application source from /home/runner/work/Ai-Offline/Ai-Offline
+# Remove directory and subdirectory /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app
+# Create directory /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pc2apk_cli.py to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk_cli.py
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/main.py to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/main.py
+# Create directory /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pc2apk/converter.py to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/converter.py
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pc2apk/templates.py to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/templates.py
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pc2apk/__init__.py to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/__init__.py
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pc2apk/scratch.py to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/scratch.py
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pc2apk/pipeline.py to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/pipeline.py
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pc2apk/analyzer.py to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/analyzer.py
+# Create directory /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/gamekit
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pc2apk/gamekit/web_main.txt to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/gamekit/web_main.txt
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pc2apk/gamekit/scratch_main.txt to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/gamekit/scratch_main.txt
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pc2apk/gamekit/touch_controls.txt to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/gamekit/touch_controls.txt
+# copy /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/applibs to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/_applibs
+# Copy /opt/hostedtoolcache/Python/3.10.22/x64/lib/python3.10/site-packages/buildozer/sitecustomize.py to /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/sitecustomize.py
+# Package the application
+# project.properties updated
+# Run '/opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pythonforandroid.toolchain apk --bootstrap sdl2 --dist_name pc2apkofflineai --name PC to APK Offline AI --version 1.0 --package org.pc2apk.pc2apkofflineai --minsdk 24 --ndk-api 24 --private /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app --permission READ_EXTERNAL_STORAGE --permission WRITE_EXTERNAL_STORAGE --permission MA
+# Cwd /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/platform/python-for-android
+Compiling '/home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/sitecustomize.py'...
+Compiling '/home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk_cli.py'...
+Compiling '/home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/main.py'...
+Compiling '/home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/converter.py'...
+Compiling '/home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/templates.py'...
+Compiling '/home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/__init__.py'...
+Compiling '/home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/scratch.py'...
+Compiling '/home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/pipeline.py'...
+Compiling '/home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/app/pc2apk/analyzer.py'...
+[DEBUG]:   Remove directory and subdirectory /tmp/p4a-extra-env-46wq0spp
+[DEBUG]:   Remove directory and subdirectory src/main/res
+[INFO]:    Detected highest available build tools version to be 37.0.0
+stty: 'standard input': Inappropriate ioctl for device
+[DEBUG]:   -> running gradlew clean assembleDebug
+[DEBUG]:   	Downloading https://services.gradle.org/distributions/gradle-8.0.2-all.zip
+[DEBUG]:   	....................................................................................................................................................................................................................................................................................................................................................................................................
+[DEBUG]:   	Unzipping /home/runner/.gradle/wrapper/dists/gradle-8.0.2-all/14bt34ptcsg1ikmfn78tdh1keu/gradle-8.0.2-all.zip to /home/runner/.gradle/wrapper/dists/gradle-8.0.2-all/14bt34ptcsg1ikmfn78tdh1keu
+[DEBUG]:   	Set executable permissions for: /home/runner/.gradle/wrapper/dists/gradle-8.0.2-all/14bt34ptcsg1ikmfn78tdh1keu/gradle-8.0.2/bin/gradle
+[DEBUG]:   	
+[DEBUG]:   	Welcome to Gradle 8.0.2!
+[DEBUG]:   	
+[DEBUG]:   	Here are the highlights of this release:
+[DEBUG]:   	 - Improvements to the Kotlin DSL
+[DEBUG]:   	 - Fine-grained parallelism from the first build with configuration cache
+[DEBUG]:   	 - Configurable Gradle user home cache cleanup
+[DEBUG]:   	
+[DEBUG]:   	For more details see https://docs.gradle.org/8.0.2/release-notes.html
+[DEBUG]:   	
+[DEBUG]:   	Starting a Gradle Daemon (subsequent builds will be faster)
+[DEBUG]:   	> Task :clean
+[DEBUG]:   	> Task :preBuild UP-TO-DATE
+[DEBUG]:   	> Task :preDebugBuild UP-TO-DATE
+[DEBUG]:   	> Task :mergeDebugNativeDebugMetadata NO-SOURCE
+[DEBUG]:   	> Task :javaPreCompileDebug
+[DEBUG]:   	> Task :checkDebugAarMetadata
+[DEBUG]:   	> Task :generateDebugResValues
+[DEBUG]:   	> Task :mapDebugSourceSetPaths
+[DEBUG]:   	> Task :generateDebugResources
+[DEBUG]:   	> Task :packageDebugResources
+[DEBUG]:   	> Task :mergeDebugResources
+[DEBUG]:   	> Task :createDebugCompatibleScreenManifests
+[DEBUG]:   	> Task :extractDeepLinksDebug
+[DEBUG]:   	> Task :parseDebugLocalResources
+[DEBUG]:   	
+[DEBUG]:   	> Task :processDebugMainManifest
+[DEBUG]:   	/home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/platform/build-arm64-v8a/dists/pc2apkofflineai/src/main/AndroidManifest.xml:59:18-50 Warning:
+[DEBUG]:   		android:extractNativeLibs should not be specified in this source AndroidManifest.xml file. See https://d.android.com/guide/topics/manifest/application-element#extractNativeLibs for more information.
+[DEBUG]:   	The AGP Upgrade Assistant can remove the attribute from the AndroidManifest.xml file and update the build file accordingly. See https://d.android.com/studio/build/agp-upgrade-assistant for more information.
+[DEBUG]:   	
+[DEBUG]:   	> Task :processDebugManifest
+[DEBUG]:   	> Task :mergeDebugShaders
+[DEBUG]:   	> Task :compileDebugShaders NO-SOURCE
+[DEBUG]:   	> Task :generateDebugAssets UP-TO-DATE
+[DEBUG]:   	> Task :mergeDebugAssets
+[DEBUG]:   	> Task :processDebugManifestForPackage
+[DEBUG]:   	> Task :processDebugJavaRes NO-SOURCE
+[DEBUG]:   	> Task :compressDebugAssets
+[DEBUG]:   	> Task :checkDebugDuplicateClasses
+[DEBUG]:   	> Task :desugarDebugFileDependencies
+[DEBUG]:   	> Task :mergeExtDexDebug
+[DEBUG]:   	> Task :mergeDebugJavaResource
+[DEBUG]:   	> Task :mergeLibDexDebug
+[DEBUG]:   	> Task :mergeDebugJniLibFolders
+[DEBUG]:   	> Task :processDebugResources
+[DEBUG]:   	> Task :mergeDebugNativeLibs
+[DEBUG]:   	> Task :validateSigningDebug
+[DEBUG]:   	
+[DEBUG]:   	> Task :compileDebugJavaWithJavac
+[DEBUG]:   	Note: Some input files use or override a deprecated API.
+[DEBUG]:   	Note: Recompile with -Xlint:deprecation for details.
+[DEBUG]:   	
+[DEBUG]:   	> Task :dexBuilderDebug
+[DEBUG]:   	> Task :writeDebugAppMetadata
+[DEBUG]:   	> Task :writeDebugSigningConfigVersions
+[DEBUG]:   	> Task :mergeProjectDexDebug
+[DEBUG]:   	> Task :stripDebugDebugSymbols
+[DEBUG]:   	> Task :packageDebug
+[DEBUG]:   	> Task :createDebugApkListingFileRedirect
+[DEBUG]:   	> Task :assembleDebug
+[DEBUG]:   	
+[DEBUG]:   	Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+[DEBUG]:   	
+[DEBUG]:   	You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+[DEBUG]:   	
+[DEBUG]:   	See https://docs.gradle.org/8.0.2/userguide/command_line_interface.html#sec:command_line_warnings
+[DEBUG]:   	
+[DEBUG]:   	BUILD SUCCESSFUL in 31s
+[DEBUG]:   	33 actionable tasks: 33 executed
+[INFO]:    <- directory context /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/platform/python-for-android
+[DEBUG]:   All possible dists: [<Distribution: name pc2apkofflineai with recipes (hostpython3, libffi, openssl, sdl2_image, sdl2_mixer, sdl2_ttf, sqlite3, python3, sdl2, setuptools, six, pyjnius, android, kivy, certifi, idna, urllib3, requests, chardet)>]
+[DEBUG]:   Dist matching name and arch: [<Distribution: name pc2apkofflineai with recipes (hostpython3, libffi, openssl, sdl2_image, sdl2_mixer, sdl2_ttf, sqlite3, python3, sdl2, setuptools, six, pyjnius, android, kivy, certifi, idna, urllib3, requests, chardet)>]
+[DEBUG]:   Dist matching ndk_api and recipe: [<Distribution: name pc2apkofflineai with recipes (hostpython3, libffi, openssl, sdl2_image, sdl2_mixer, sdl2_ttf, sqlite3, python3, sdl2, setuptools, six, pyjnius, android, kivy, certifi, idna, urllib3, requests, chardet)>]
+[INFO]:    Of the existing distributions, the following meet the given requirements:
+[INFO]:    	pc2apkofflineai: min API 24, includes recipes (hostpython3, libffi, openssl, sdl2_image, sdl2_mixer, sdl2_ttf, sqlite3, python3, sdl2, setuptools, six, pyjnius, android, kivy, certifi, idna, urllib3, requests, chardet), built for archs (arm64-v8a)
+[INFO]:    pc2apkofflineai has compatible recipes, using this one
+[INFO]:    # Copying android package to current directory
+[INFO]:    # Android package filename not found in build output. Guessing...
+[INFO]:    # Found android package file: /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/platform/build-arm64-v8a/dists/pc2apkofflineai/build/outputs/apk/debug/pc2apkofflineai-debug.apk
+[INFO]:    # Add version number to android package
+[INFO]:    # Android package renamed to pc2apkofflineai-debug-1.0.apk
+stty: 'standard input': Inappropriate ioctl for device
+[DEBUG]:   -> running cp /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/platform/build-arm64-v8a/dists/pc2apkofflineai/build/outputs/apk/debug/pc2apkofflineai-debug.apk pc2apkofflineai-debug-1.0.apk
+No setup.py/pyproject.toml used, copying full private data into .apk.
+Applying Java source code patches...
+Applying patch: src/patches/SDLActivity.java.patch
+Warning: failed to apply patch (exit code 1), assuming it is already applied:  src/patches/SDLActivity.java.patch
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/.buildozer/android/platform/build-arm64-v8a/dists/pc2apkofflineai/build/outputs/apk/debug/pc2apkofflineai-debug.apk to /home/runner/work/Ai-Offline/Ai-Offline/bin/pc2apkofflineai-1.0-arm64-v8a-debug.apk
+# Android packaging done!
+# APK pc2apkofflineai-1.0-arm64-v8a-debug.apk available in the bin directory
