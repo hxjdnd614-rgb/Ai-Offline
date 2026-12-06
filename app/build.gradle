@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ail.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.ail.app'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // الواجهة نفسها (مجلد public) تُستعمل مع خادم Node ومع التطبيق
+    sourceSets {
+        main {
+            assets.srcDirs = ['../public']
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

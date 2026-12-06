@@ -1,34 +1,28 @@
-# PC-to-APK-Offline-AI
-Analyzes a PC game (folder, `.zip` or `.exe`) and generates a GitHub-ready Android project.
-**100% offline: no API, no keys, no network code.** (Same style as GameTrimmer: Kivy app + core + CLI + GitHub Actions.)
+<div dir="rtl">
 
-| Detected | What happens |
-|---|---|
-| Web game (HTML/JS), RPG Maker MV/MZ | Converted: WebView wrapper + on-screen joystick/buttons (`controls.json`) |
-| Python + Kivy | Converted directly |
-| Python + pygame / other | Experimental copy (pygame usually needs a port) |
-| Unity, Unreal, Godot, EXE, unknown | **Built from scratch** from the assets: textures, audio, fonts, `.obj` models, menu labels |
+# Ail ✦
 
-The from-scratch game is a 2D arcade game (joystick, dash, enemies, items, score, menus,
-sound settings) plus a 3D wireframe **model viewer** for `.obj` files.
-Honest limit: compiled game code cannot be converted; only assets are reused.
+مساعد ذكاء اصطناعي بواجهة عربية. يعمل مع أي خدمة متوافقة مع واجهة OpenAI.
 
-## Get the APK of this tool
-1. Upload all files to a new GitHub repo (keep `.github`).
-2. Actions -> Build APK -> download the artifact, install.
+## المزايا
+- محادثات متعددة تُحفظ في المتصفح
+- تحليل الملفات النصية (حتى 100 كيلوبايت، وليس PDF أو Word)
+- وضع كتابة الكود
+- إنشاء الصور (يتطلب `IMAGE_MODEL`)
+- إدخال صوتي (في المتصفحات التي تدعمه) ومشاركة المحادثة
+- البحث على الويب: غير متوفر بعد
 
-## Use on the phone
-1. Put the game in `Download/game` (folder, zip or exe). Open the app -> **Permission**.
-2. **Analyze** (report only) / **AUTO** (convert if possible, else scratch) / **SCRATCH** (force).
-3. Result: `Download/pc2apk_out/<Name>/` and `<Name>_project.zip`. Upload to GitHub -> Actions -> APK.
+## التشغيل
+يتطلب Node.js 20 أو أحدث. لا توجد مكتبات للتثبيت.
 
-## On PC
-`python pc2apk_cli.py GAME_DIR OUT_DIR [--analyze|--scratch] [--name N] [--max-mb 300]`
+1. انسخ `.env.example` إلى `.env`
+2. ضع `API_KEY` و `MODEL` (و `API_BASE_URL` إن كان المزوّد غير OpenAI)
+3. شغّل: `npm start`
+4. افتح http://localhost:3000
 
-## Tests (no Kivy needed)
-`python tests/check_offline.py` / `python tests/selftest.py` / `python tests/game_smoke.py <generated project>`
+## تنبيهات
+- لا ترفع ملف `.env` إلى GitHub أبداً.
+- لا يعمل على GitHub Pages لأنه يحتاج خادماً.
+- لا يوجد تسجيل دخول، فلا تنشره على الإنترنت للعامة: أي زائر سيستهلك رصيد مفتاحك.
 
-## عربي
-ارفع الملفات على GitHub، ابنِ الـ APK من تبويب Actions، ثبّته، حط اللعبة في `Download/game`،
-اضغط AUTO. لو اللعبة Unity/EXE ما تتحول، يبني لعبة جديدة من الصور والصوت والمجسمات (.obj) والقوائم.
-الأزرار تتعدل من `controls.json`.
+</div>

@@ -1,67 +1,23 @@
 name: Build APK
 on:
-  push:
-    branches: [main, master]
   workflow_dispatch:
-
-permissions:
-  contents: write
-
+  push:
+    branches: [ main, master ]
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.10"
-      - name: System deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf libtool \
-            pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 \
-            cmake libffi-dev libssl-dev
-      - name: Python deps
-        run: pip install buildozer "cython==0.29.36" virtualenv
-      - name: Patch buildozer (skip preview build-tools)
-        run: |
-          python - <<'PY'
-          import buildozer.targets.android as a
-          p = a.__file__
-          s = open(p).read()
-          old = "            version = package_name.split(';')[1]\n"
-          new = old + "            if any(t in version for t in ('rc', 'alpha', 'beta')):\n                continue\n"
-          assert s.count(old) == 1
-          open(p, 'w').write(s.replace(old, new))
-          PY
-      - name: Cache buildozer
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.buildozer
-            .buildozer
-          key: buildozer-${{ hashFiles('buildozer.spec') }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
-      - name: Build
-        run: |
-          set -o pipefail
-          buildozer -v android debug 2>&1 | tee build.log
-      - name: Save log to logs branch
-        if: always()
-        run: |
-          sed 's/\x1b\[[0-9;]*m//g' build.log | grep -v '^#     ' | cut -c1-400 | tail -n 150 > /tmp/build_tail.log || true
-          git config user.name github-actions
-          git config user.email actions@github.com
-          git checkout --orphan logs-tmp
-          git rm -rf . -q
-          cp /tmp/build_tail.log build_tail.log
-          git add build_tail.log
-          git commit -q -m "build log"
-          git push -f origin logs-tmp:logs
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: PC2APK-apk
-          path: bin/*.apk
+          name: Ail-APK
+          path: app/build/outputs/apk/debug/*.apk
