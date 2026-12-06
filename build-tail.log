@@ -1,0 +1,153 @@
+[DEBUG]:   All possible dists: [<Distribution: name pes with recipes (hostpython3, libffi, openssl, sdl2_image, sdl2_mixer, sdl2_ttf, sqlite3, python3, sdl2, setuptools, six, pyjnius, android, kivy, urllib3, requests, idna, certifi, chardet)>]
+[DEBUG]:   Dist matching name and arch: [<Distribution: name pes with recipes (hostpython3, libffi, openssl, sdl2_image, sdl2_mixer, sdl2_ttf, sqlite3, python3, sdl2, setuptools, six, pyjnius, android, kivy, urllib3, requests, idna, certifi, chardet)>]
+[DEBUG]:   Dist matching ndk_api and recipe: [<Distribution: name pes with recipes (hostpython3, libffi, openssl, sdl2_image, sdl2_mixer, sdl2_ttf, sqlite3, python3, sdl2, setuptools, six, pyjnius, android, kivy, urllib3, requests, idna, certifi, chardet)>]
+[INFO]:    Of the existing distributions, the following meet the given requirements:
+[INFO]:    	pes: min API 24, includes recipes (hostpython3, libffi, openssl, sdl2_image, sdl2_mixer, sdl2_ttf, sqlite3, python3, sdl2, setuptools, six, pyjnius, android, kivy, urllib3, requests, idna, certifi, chardet), built for archs (arm64-v8a)
+[INFO]:    pes has compatible recipes, using this one
+[DEBUG]:   All possible dists: [<Distribution: name pes with recipes (hostpython3, libffi, openssl, sdl2_image, sdl2_mixer, sdl2_ttf, sqlite3, python3, sdl2, setuptools, six, pyjnius, android, kivy, urllib3, requests, idna, certifi, chardet)>]
+[DEBUG]:   Dist matching name and arch: [<Distribution: name pes with recipes (hostpython3, libffi, openssl, sdl2_image, sdl2_mixer, sdl2_ttf, sqlite3, python3, sdl2, setuptools, six, pyjnius, android, kivy, urllib3, requests, idna, certifi, chardet)>]
+[DEBUG]:   Dist matching ndk_api and recipe: [<Distribution: name pes with recipes (hostpython3, libffi, openssl, sdl2_image, sdl2_mixer, sdl2_ttf, sqlite3, python3, sdl2, setuptools, six, pyjnius, android, kivy, urllib3, requests, idna, certifi, chardet)>]
+[INFO]:    Of the existing distributions, the following meet the given requirements:
+[INFO]:    	pes: min API 24, includes recipes (hostpython3, libffi, openssl, sdl2_image, sdl2_mixer, sdl2_ttf, sqlite3, python3, sdl2, setuptools, six, pyjnius, android, kivy, urllib3, requests, idna, certifi, chardet), built for archs (arm64-v8a)
+[INFO]:    pes has compatible recipes, using this one
+[INFO]:    -> directory context /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/build-arm64-v8a/build/bootstrap_builds/sdl2
+[INFO]:    <- directory context /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/python-for-android
+[INFO]:    -> directory context /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/build-arm64-v8a/dists/pes
+[DEBUG]:   Remove directory and subdirectory src/main/assets
+[DEBUG]:   Create directory src/main/assets
+# Build the application #1
+# Copy application source from /home/runner/work/Ai-Offline/Ai-Offline/pes
+# Remove directory and subdirectory /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/app
+# Create directory /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/app
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pes/menu.json to /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/app/menu.json
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pes/controls.json to /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/app/controls.json
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pes/main.py to /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/app/main.py
+# Copy /home/runner/work/Ai-Offline/Ai-Offline/pes/game_config.json to /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/app/game_config.json
+# copy /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/applibs to /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/app/_applibs
+# Copy /opt/hostedtoolcache/Python/3.10.22/x64/lib/python3.10/site-packages/buildozer/sitecustomize.py to /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/app/sitecustomize.py
+# Package the application
+# project.properties updated
+# Run '/opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pythonforandroid.toolchain apk --bootstrap sdl2 --dist_name pes --name pes --version 1.0 --package org.pc2apk.pes --minsdk 24 --ndk-api 24 --private /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/app --android-entrypoint org.kivy.android.PythonActivity --android-apptheme @android:style/Theme.NoTitleBar --orientation landscape --enable-androidx --copy-libs --arch arm64-v8a --color=always --storage-dir=/home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/build-arm64-v8a --ndk-api=24 --ignore-setup-py --debug' ...
+# Cwd /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/python-for-android
+Compiling '/home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/app/sitecustomize.py'...
+Compiling '/home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/app/main.py'...
+[DEBUG]:   Remove directory and subdirectory /tmp/p4a-extra-env-9gfhnsrh
+[INFO]:    Detected highest available build tools version to be 37.0.0
+stty: 'standard input': Inappropriate ioctl for device
+[DEBUG]:   -> running gradlew clean assembleDebug
+[DEBUG]:   	Downloading https://services.gradle.org/distributions/gradle-8.0.2-all.zip
+[DEBUG]:   	...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+[DEBUG]:   	Unzipping /home/runner/.gradle/wrapper/dists/gradle-8.0.2-all/14bt34ptcsg1ikmfn78tdh1keu/gradle-8.0.2-all.zip to /home/runner/.gradle/wrapper/dists/gradle-8.0.2-all/14bt34ptcsg1ikmfn78tdh1keu
+[DEBUG]:   	Set executable permissions for: /home/runner/.gradle/wrapper/dists/gradle-8.0.2-all/14bt34ptcsg1ikmfn78tdh1keu/gradle-8.0.2/bin/gradle
+[DEBUG]:   	
+[DEBUG]:   	Welcome to Gradle 8.0.2!
+[DEBUG]:   	
+[DEBUG]:   	Here are the highlights of this release:
+[DEBUG]:   	 - Improvements to the Kotlin DSL
+[DEBUG]:   	 - Fine-grained parallelism from the first build with configuration cache
+[DEBUG]:   	 - Configurable Gradle user home cache cleanup
+[DEBUG]:   	
+[DEBUG]:   	For more details see https://docs.gradle.org/8.0.2/release-notes.html
+[DEBUG]:   	
+[DEBUG]:   	Starting a Gradle Daemon (subsequent builds will be faster)
+[DEBUG]:   	
+[DEBUG]:   	FAILURE: Build failed with an exception.
+[DEBUG]:   	
+[DEBUG]:   	* What went wrong:
+[DEBUG]:   	Project directory '/home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/build-arm64-v8a/dists/pes' is not part of the build defined by settings file '/home/runner/work/Ai-Offline/Ai-Offline/settings.gradle'. If this is an unrelated build, it must have its own settings file.
+[DEBUG]:   	
+[DEBUG]:   	* Try:
+[DEBUG]:   	> Run with --stacktrace option to get the stack trace.
+[DEBUG]:   	> Run with --info or --debug option to get more log output.
+[DEBUG]:   	> Run with --scan to get full insights.
+[DEBUG]:   	
+[DEBUG]:   	* Get more help at https://help.gradle.org
+[DEBUG]:   	
+[DEBUG]:   	BUILD FAILED in 6s
+Exception in thread background thread for pid 42571:
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.10.22/x64/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "/opt/hostedtoolcache/Python/3.10.22/x64/lib/python3.10/threading.py", line 953, in run
+    self._target(*self._args, **self._kwargs)
+  File "/home/runner/.local/lib/python3.10/site-packages/sh.py", line 1641, in wrap
+    fn(*rgs, **kwargs)
+  File "/home/runner/.local/lib/python3.10/site-packages/sh.py", line 2569, in background_thread
+    handle_exit_code(exit_code)
+  File "/home/runner/.local/lib/python3.10/site-packages/sh.py", line 2269, in fn
+    return self.command.handle_command_exit_code(exit_code)
+  File "/home/runner/.local/lib/python3.10/site-packages/sh.py", line 869, in handle_command_exit_code
+    raise exc
+sh.ErrorReturnCode_1: 
+
+  RAN: /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/build-arm64-v8a/dists/pes/gradlew clean assembleDebug
+
+  STDOUT:
+Downloading https://services.gradle.org/distributions/gradle-8.0.2-all.zip
+...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+Unzipping /home/runner/.gradle/wrapper/dists/gradle-8.0.2-all/14bt34ptcsg1ikmfn78tdh1keu/gradle-8.0.2-all.zip to /home/runner/.gradle/wrapper/dists/gradle-8.0.2-all/14bt34ptcsg1ikmfn78tdh1keu
+Set executable permissions for: /home/runner/.gradle/wrapper/dists/gradle-8.0.2-all/14bt34ptcsg1ikmfn78tdh1keu/gradle-8.0.2/bin/gradle
+
+Welcome to Gradle 8.0.2!
+
+Here are the highlights of this release:
+ - Improvements to the Kotlin DSL
+ - Fine-grained parallelism from the first build with configuration cache
+ - Configurable Gradle user home cache cleanup
+
+For more details see https://docs.gradle.org/8.0.2/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Project directory '/home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/build-arm64-v8a/dists/pes' is not part of the build defined by settings file '/home/runner/work/Ai-Offline/Ai-Offline/settings.gradle'. If this is an unrelated build, it must have its own settings file.
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+
+* Get more help at https://help.gradle.org
+
+BUILD FAILED in 6s
+
+
+  STDERR:
+
+[INFO]:    STDOUT (last 20 lines of 29):
+	 - Fine-grained parallelism from the first build with configuration cache	
+ - Configurable Gradle user home cache cleanup	
+	
+For more details see https://docs.gradle.org/8.0.2/release-notes.html	
+	
+Starting a Gradle Daemon (subsequent builds will be faster)	
+	
+FAILURE: Build failed with an exception.	
+	
+* What went wrong:	
+Project directory '/home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/build-arm64-v8a/dists/pes' is not part of the build defined by settings file '/home/runner/work/Ai-Offline/Ai-Offline/settings.gradle'. If this is an unrelated build, it must have its own settings file.	
+	
+* Try:	
+> Run with --stacktrace option to get the stack trace.	
+> Run with --info or --debug option to get more log output.	
+> Run with --scan to get full insights.	
+	
+* Get more help at https://help.gradle.org	
+	
+BUILD FAILED in 6s
+[INFO]:    STDERR:
+	
+[INFO]:    ENV:
+
+[INFO]:    COMMAND:
+cd /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/build-arm64-v8a/dists/pes && /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/build-arm64-v8a/dists/pes/gradlew clean assembleDebug
+
+[WARNING]: ERROR: /home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/build-arm64-v8a/dists/pes/gradlew failed!
+No setup.py/pyproject.toml used, copying full private data into .apk.
+Applying Java source code patches...
+Applying patch: src/patches/SDLActivity.java.patch
+# Command failed: ('/opt/hostedtoolcache/Python/3.10.22/x64/bin/python', '-m', 'pythonforandroid.toolchain', 'apk', '--bootstrap', 'sdl2', '--dist_name', 'pes', '--name', 'pes', '--version', '1.0', '--package', 'org.pc2apk.pes', '--minsdk', '24', '--ndk-api', '24', '--private', '/home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/app', '--android-entrypoint', 'org.kivy.android.PythonActivity', '--android-apptheme', '@android:style/Theme.NoTitleBar', '--orientation', 'landscape', '--enable-androidx', '--copy-libs', '--arch', 'arm64-v8a', '--color=always', '--storage-dir=/home/runner/work/Ai-Offline/Ai-Offline/pes/.buildozer/android/platform/build-arm64-v8a', '--ndk-api=24', '--ignore-setup-py', '--debug')
+# Error code: 1
+# ENVIRONMENT:
