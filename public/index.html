@@ -41,10 +41,14 @@
   <div id="settings" hidden>
     <form id="cfgform">
       <h2>الإعدادات</h2>
+      <p class="note">اترك الحقول فارغة ليعمل Ail بدون API: يتعلم منك ومن المواقع ويبحث في الإنترنت.</p>
+      <p class="note" id="kbstat"></p>
+      <button type="button" id="kbclear" class="danger">🗑 مسح ما تعلّمه</button>
+      <h3>اختياري: نموذج عبر API</h3>
       <label>عنوان الخدمة (API Base URL)
         <input id="cfg-base" dir="ltr" placeholder="https://api.openai.com/v1" autocomplete="off">
       </label>
-      <label>مفتاح API
+      <label>مفتاح API (اختياري)
         <input id="cfg-key" type="password" dir="ltr" autocomplete="off">
       </label>
       <label>اسم النموذج
@@ -53,13 +57,14 @@
       <label>نموذج الصور (اختياري)
         <input id="cfg-image" dir="ltr" autocomplete="off">
       </label>
-      <p class="note">يُحفظ المفتاح على جهازك فقط، ويُرسل إلى مزوّد الخدمة الذي تحدده.</p>
+      <p class="note">إن وضعت المفتاح والنموذج يستخدم Ail نموذجك بدل التعلم الذاتي. يُحفظ المفتاح على جهازك فقط.</p>
       <div class="row">
         <button type="button" id="cfg-cancel">إلغاء</button>
         <button class="primary">حفظ</button>
       </div>
     </form>
   </div>
+  <script src="brain.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

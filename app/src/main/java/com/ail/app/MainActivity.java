@@ -21,7 +21,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
     private static final int FILE_REQ = 7;
@@ -121,40 +124,21 @@ public class MainActivity extends Activity {
                 v -> { if (!"1".equals(v)) finish(); });
     }
 
+    private static final String UA =
+            "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) "
+                    + "Chrome/120.0 Mobile Safari/537.36 AilApp/1.0";
+    private static final int MAX_BYTES = 1500000;
+
     /** جسر بسيط: طلبات HTTP من الجهاز مباشرة (بدون قيود CORS) + المشاركة. */
     private class Bridge {
         @JavascriptInterface
         public void post(final String id, final String url, final String key, final String body) {
-            new Thread(() -> {
-                int status = 0;
-                String out;
-                try {
-                    if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) {
-                        throw new IllegalArgumentException("عنوان غير صالح");
-                    }
-                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setRequestMethod("POST");
-                    c.setConnectTimeout(30000);
-                    c.setReadTimeout(120000);
-                    c.setDoOutput(true);
-                    c.setRequestProperty("Content-Type", "application/json");
-                    if (key != null && !key.isEmpty()) {
-                        c.setRequestProperty("Authorization", "Bearer " + key);
-                    }
-                    try (OutputStream os = c.getOutputStream()) {
-                        os.write(body.getBytes(StandardCharsets.UTF_8));
-                    }
-                    status = c.getResponseCode();
-                    InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
-                    out = readAll(in);
-                } catch (Exception e) {
-                    status = 0;
-                    out = String.valueOf(e.getMessage());
-                }
-                final String js = "window.__ailResult(" + JSONObject.quote(id) + "," + status + ","
-                        + JSONObject.quote(out) + ")";
-                runOnUiThread(() -> web.evaluateJavascript(js, null));
-            }).start();
+            run(id, "POST", url, key, body);
+        }
+
+        @JavascriptInterface
+        public void get(final String id, final String url) {
+            run(id, "GET", url, null, null);
         }
 
         @JavascriptInterface
@@ -167,15 +151,85 @@ public class MainActivity extends Activity {
                 startActivity(Intent.createChooser(i, title));
             });
         }
+
+        private void run(final String id, final String method, final String url,
+                         final String key, final String body) {
+            new Thread(() -> {
+                int status = 0;
+                String out;
+                try {
+                    String cur = url;
+                    out = "";
+                    for (int hop = 0; hop < 6; hop++) {
+                        if (cur == null || !(cur.startsWith("https://") || cur.startsWith("http://"))) {
+                            throw new IllegalArgumentException("عنوان غير صالح");
+                        }
+                        HttpURLConnection c = (HttpURLConnection) new URL(cur).openConnection();
+                        c.setRequestMethod(method);
+                        c.setInstanceFollowRedirects(false);
+                        c.setConnectTimeout(30000);
+                        c.setReadTimeout("POST".equals(method) ? 120000 : 30000);
+                        c.setRequestProperty("User-Agent", UA);
+                        c.setRequestProperty("Accept-Language", "ar,en;q=0.8");
+                        if ("POST".equals(method)) {
+                            c.setDoOutput(true);
+                            c.setRequestProperty("Content-Type", "application/json");
+                            if (key != null && !key.isEmpty()) {
+                                c.setRequestProperty("Authorization", "Bearer " + key);
+                            }
+                            try (OutputStream os = c.getOutputStream()) {
+                                os.write(body.getBytes(StandardCharsets.UTF_8));
+                            }
+                        }
+                        status = c.getResponseCode();
+                        if ("GET".equals(method) && status >= 300 && status < 400) {
+                            String loc = c.getHeaderField("Location");
+                            c.disconnect();
+                            if (loc != null) {
+                                cur = new URL(new URL(cur), loc).toString();
+                                continue;
+                            }
+                        }
+                        InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                        out = readAll(in, c.getContentType());
+                        break;
+                    }
+                } catch (Exception e) {
+                    status = 0;
+                    out = String.valueOf(e.getMessage());
+                }
+                final String js = "window.__ailResult(" + JSONObject.quote(id) + "," + status + ","
+                        + JSONObject.quote(out) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
     }
 
-    private static String readAll(InputStream in) throws Exception {
+    private static String readAll(InputStream in, String contentType) throws Exception {
         if (in == null) return "";
         try (InputStream is = in; ByteArrayOutputStream bo = new ByteArrayOutputStream()) {
             byte[] buf = new byte[8192];
             int n;
-            while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
-            return bo.toString("UTF-8");
+            while ((n = is.read(buf)) > 0 && bo.size() < MAX_BYTES) bo.write(buf, 0, n);
+            return decode(bo.toByteArray(), contentType);
+        }
+    }
+
+    private static String decode(byte[] b, String contentType) {
+        String cs = null;
+        if (contentType != null) {
+            Matcher m = Pattern.compile("charset=([\\w-]+)", Pattern.CASE_INSENSITIVE).matcher(contentType);
+            if (m.find()) cs = m.group(1);
+        }
+        if (cs == null) {
+            String head = new String(b, 0, Math.min(b.length, 2000), StandardCharsets.ISO_8859_1);
+            Matcher m = Pattern.compile("charset=[\"']?([\\w-]+)", Pattern.CASE_INSENSITIVE).matcher(head);
+            if (m.find()) cs = m.group(1);
+        }
+        try {
+            return new String(b, cs != null ? Charset.forName(cs) : StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return new String(b, StandardCharsets.UTF_8);
         }
     }
 }

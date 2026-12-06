@@ -25,9 +25,14 @@ function render() {
   const nodes = (current?.messages || []).map(m => {
     const d = el('div', m.shown ?? m.content, `msg ${m.role}`);
     if (m.image) { const i = el('img'); i.src = m.image; i.alt = 'صورة مولّدة'; d.append(i); }
+    if (m.q) {
+      const f = el('button', '✎ الجواب خطأ؟ علّمني الصحيح', 'fix');
+      f.onclick = () => { $('input').value = `تعلم: ${m.q} = `; $('input').focus(); };
+      d.append(f);
+    }
     return d;
   });
-  if (!nodes.length) nodes.push(el('p', 'مرحباً! كيف أساعدك اليوم؟', 'empty'));
+  if (!nodes.length) nodes.push(el('p', NATIVE && !useAPI() ? 'مرحباً! اسألني، أو علّمني بكتابة:\nتعلم: السؤال = الجواب\nأو الصق رابطاً لأقرأه وأتعلم منه.' : 'مرحباً! كيف أساعدك اليوم؟', 'empty'));
   if (busy && current?.pending) nodes.push(el('div', 'Ail يكتب...', 'msg'));
   if (current?.error) nodes.push(el('div', current.error, 'msg error'));
   $('messages').replaceChildren(...nodes);
@@ -102,6 +107,22 @@ async function askImage(prompt) {
   return src;
 }
 
+
+// ---- العقل الذاتي (بدون API): يتعلم ويبحث ----
+const useAPI = () => !NATIVE || !!(cfg.key && cfg.model);
+function nativeGet(url) {
+  return new Promise((resolve, reject) => {
+    const id = Date.now() + '-' + Math.random();
+    waiting[id] = (status, text) => {
+      if (!status) reject(new Error('offline: ' + text));
+      else if (status >= 400) reject(new Error('HTTP ' + status));
+      else resolve(text);
+    };
+    window.AilNative.get(id, url);
+  });
+}
+if (NATIVE) Brain.init({ get: nativeGet });
+
 $('form').onsubmit = async e => {
   e.preventDefault();
   const text = $('input').value.trim();
@@ -110,11 +131,12 @@ $('form').onsubmit = async e => {
     current = { title: (text || attachment.name).slice(0, 40), messages: [] };
     chats.unshift(current);
   }
-  const chat = current, asImage = mode === 'image';
+  const chat = current, asImage = mode === 'image', att = attachment;
   const msg = { role: 'user', content: text };
   if (attachment) {
     msg.content = `${text || 'حلّل هذا المستند'}\n\n--- ${attachment.name} ---\n${attachment.text}`;
     msg.shown = `${text || 'حلّل هذا المستند'}\n📎 ${attachment.name}`;
+    if (!useAPI()) { msg.content = msg.shown; delete msg.shown; }
   }
   chat.messages.push(msg);
   delete chat.error;
@@ -123,7 +145,16 @@ $('form').onsubmit = async e => {
   $('input').value = '';
   render();
   try {
-    if (asImage) {
+    if (asImage && !useAPI()) {
+      throw new Error('إنشاء الصور يحتاج نموذج صور عبر API (من ⚙ الإعدادات)');
+    } else if (!asImage && mode === 'code' && !useAPI()) {
+      throw new Error('وضع الكود يحتاج نموذجاً عبر API (من ⚙ الإعدادات)');
+    } else if (!asImage && !useAPI()) {
+      const reply = await Brain.reply(text, att ? { attachment: att } : {});
+      const m = { role: 'assistant', content: reply };
+      if (text && Brain.answered()) m.q = text;
+      chat.messages.push(m);
+    } else if (asImage) {
       const image = await askImage(text);
       chat.messages.push({ role: 'assistant', content: 'تم إنشاء الصورة', image });
     } else {
@@ -198,9 +229,12 @@ function openSettings() {
   $('cfg-key').value = cfg.key || '';
   $('cfg-model').value = cfg.model || '';
   $('cfg-image').value = cfg.imageModel || '';
+  const st = Brain.stats();
+  $('kbstat').textContent = `المعرفة: ${st.taught} علّمتني، ${st.pages} صفحة/ملف، ${st.web} من الإنترنت`;
   box.hidden = false;
 }
 $('open-settings').onclick = () => { document.body.classList.remove('open'); openSettings(); };
+$('kbclear').onclick = () => { if (confirm('مسح كل ما تعلّمه Ail؟')) { Brain.clear(); box.hidden = true; } };
 $('cfg-cancel').onclick = () => { box.hidden = true; };
 $('cfgform').onsubmit = e => {
   e.preventDefault();
@@ -215,4 +249,3 @@ $('cfgform').onsubmit = e => {
 };
 
 render();
-if (NATIVE && !cfg.key) openSettings();

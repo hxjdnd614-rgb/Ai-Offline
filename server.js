@@ -21,6 +21,7 @@ const FILES = {
   '/': ['index.html', 'text/html'],
   '/style.css': ['style.css', 'text/css'],
   '/app.js': ['app.js', 'text/javascript'],
+  '/brain.js': ['brain.js', 'text/javascript'],
 };
 
 const SYSTEM = 'أنت Ail، مساعد ذكاء اصطناعي مفيد. أجب بلغة المستخدم، والعربية هي الافتراضية.';
