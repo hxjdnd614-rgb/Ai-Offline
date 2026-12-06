@@ -18,5 +18,7 @@ p4a.branch = v2024.01.21
 android.accept_sdk_license = True
 
 [buildozer]
+build_dir = /tmp/pes_buildozer
+bin_dir = ./bin
 log_level = 2
 warn_on_root = 1
