@@ -31,6 +31,16 @@ class LinuxEnv(private val ctx: Context) {
     fun install(log: (String) -> Unit) {
         marker.delete()
 
+        val tools = ctx.assets.list("bin")?.toList() ?: emptyList()
+        val hasRootfs = ctx.assets.list("")?.contains("rootfs.tar.gz") == true
+        if (!tools.contains("proot") || !hasRootfs) {
+            throw IllegalStateException(
+                "This APK was built without the Linux files " +
+                    "(bin/proot found: ${tools.contains("proot")}, rootfs.tar.gz found: $hasRootfs). " +
+                    "Build it with the GitHub Actions workflow, or run scripts/fetch_assets.py before building."
+            )
+        }
+
         log("Copying tools...")
         copyAssets("bin", binDir)
         copyAssets("lib", libDir)

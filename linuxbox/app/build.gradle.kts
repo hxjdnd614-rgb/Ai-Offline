@@ -45,3 +45,23 @@ android {
 dependencies {
     implementation("org.apache.commons:commons-compress:1.26.1")
 }
+
+// The Linux files (proot + Alpine root filesystem) are downloaded at build time.
+// This makes ANY Gradle build fetch them if they are missing, so an APK can never
+// be produced without them. Needs python3 and dpkg-deb on the build machine.
+// 32-bit phones: build with  -PlinuxArch=arm
+val linuxArch: String = (project.findProperty("linuxArch") as String?) ?: "aarch64"
+val fetchLinuxAssets by tasks.registering(Exec::class) {
+    val assetsDir = file("src/main/assets")
+    onlyIf {
+        !File(assetsDir, "rootfs.tar.gz").exists() || !File(assetsDir, "bin/proot").exists()
+    }
+    workingDir = rootProject.projectDir
+    commandLine(
+        "python3", "scripts/fetch_assets.py",
+        linuxArch, if (linuxArch == "arm") "armv7" else "aarch64"
+    )
+}
+tasks.matching { it.name == "preBuild" }.configureEach {
+    dependsOn(fetchLinuxAssets)
+}
