@@ -100,7 +100,7 @@ class LinuxEnv(private val ctx: Context) {
     }
 
     private fun download(url: String): File {
-        val tmp = File.createTempFile("dl", ".tmp", ctx.cacheDir)
+        val tmp = File.createTempFile("download_", ".tmp", ctx.cacheDir)
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 20000
         conn.readTimeout = 60000
