@@ -53,9 +53,9 @@ dependencies {
 val linuxArch: String = (project.findProperty("linuxArch") as String?) ?: "aarch64"
 val fetchLinuxAssets by tasks.registering(Exec::class) {
     val assetsDir = file("src/main/assets")
-    onlyIf {
-        !File(assetsDir, "rootfs.tar.gz").exists() || !File(assetsDir, "bin/proot").exists()
-    }
+    // Only proot is required at build time; the app downloads Alpine itself if
+    // rootfs.tar.gz is not bundled.
+    onlyIf { !File(assetsDir, "bin/proot").exists() }
     workingDir = rootProject.projectDir
     commandLine(
         "python3", "scripts/fetch_assets.py",

@@ -1,6 +1,7 @@
 package com.example.linuxbox
 
 import android.content.Context
+import android.os.Build
 import android.system.Os
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
@@ -9,6 +10,8 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.Path
@@ -32,11 +35,9 @@ class LinuxEnv(private val ctx: Context) {
         marker.delete()
 
         val tools = ctx.assets.list("bin")?.toList() ?: emptyList()
-        val hasRootfs = ctx.assets.list("")?.contains("rootfs.tar.gz") == true
-        if (!tools.contains("proot") || !hasRootfs) {
+        if (!tools.contains("proot")) {
             throw IllegalStateException(
-                "This APK was built without the Linux files " +
-                    "(bin/proot found: ${tools.contains("proot")}, rootfs.tar.gz found: $hasRootfs). " +
+                "This APK was built without proot (bin/proot missing). " +
                     "Build it with the GitHub Actions workflow, or run scripts/fetch_assets.py before building."
             )
         }
@@ -49,7 +50,7 @@ class LinuxEnv(private val ctx: Context) {
         log("Extracting Linux (Alpine). Please wait, this can take a minute...")
         safeDelete(rootfs)
         rootfs.mkdirs()
-        ctx.assets.open("rootfs.tar.gz").use { extractTarGz(it, rootfs, log) }
+        openRootfs(log).use { extractTarGz(it, rootfs, log) }
 
         File(rootfs, "etc").mkdirs()
         File(rootfs, "root").mkdirs()
@@ -59,6 +60,52 @@ class LinuxEnv(private val ctx: Context) {
 
         marker.writeText("ok")
         log("Installed.\n")
+    }
+
+    /** Uses the bundled root filesystem if the APK has one, otherwise downloads Alpine. */
+    private fun openRootfs(log: (String) -> Unit): InputStream {
+        if (ctx.assets.list("")?.contains("rootfs.tar.gz") == true) {
+            return ctx.assets.open("rootfs.tar.gz")
+        }
+        val primary = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
+        val arch = if (primary.startsWith("arm64")) "aarch64" else "armv7"
+        val base = "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/$arch/"
+
+        log("Linux files are not inside the APK. Downloading Alpine ($arch)...")
+        val listing = download(base + "latest-releases.yaml").readText()
+        val name = Regex("alpine-minirootfs-[0-9.]+-$arch\\.tar\\.gz").find(listing)?.value
+            ?: throw IOException("Alpine minirootfs not found in the release listing")
+
+        val file = File(ctx.cacheDir, name)
+        file.outputStream().use { out ->
+            val input = URL(base + name).openStream()
+            input.use {
+                val buf = ByteArray(64 * 1024)
+                var total = 0L
+                var nextLog = 1_000_000L
+                while (true) {
+                    val n = it.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    total += n
+                    if (total >= nextLog) {
+                        log("  downloaded ${total / 1_000_000} MB")
+                        nextLog += 1_000_000L
+                    }
+                }
+            }
+        }
+        log("  download finished.")
+        return file.inputStream()
+    }
+
+    private fun download(url: String): File {
+        val tmp = File.createTempFile("dl", ".tmp", ctx.cacheDir)
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 20000
+        conn.readTimeout = 60000
+        conn.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }
+        return tmp
     }
 
     private fun copyAssets(name: String, dest: File) {
