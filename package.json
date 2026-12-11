@@ -1,0 +1,8 @@
+{
+  "name": "ail",
+  "version": "1.0.0",
+  "description": "Ail - مساعد ذكاء اصطناعي بواجهة عربية",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" }
+}

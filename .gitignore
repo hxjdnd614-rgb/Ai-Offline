@@ -1,7 +1,7 @@
+.env
+node_modules/
 .gradle/
 build/
 app/build/
 local.properties
-app/src/main/assets/bin/
-app/src/main/assets/lib/
-app/src/main/assets/rootfs.tar.gz
+*.iml
