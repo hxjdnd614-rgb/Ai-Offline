@@ -54,6 +54,15 @@ jobs:
         with:
           name: LinuxBox-${{ matrix.name }}
           path: out/*.apk
+      - name: Publish APK as a GitHub Release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="linuxbox-v${{ github.run_number }}"
+          gh release create "$TAG" --title "LinuxBox v${{ github.run_number }}" \
+            --notes "LinuxBox APK. aarch64 = 64-bit phones, arm32 = 32-bit phones." 2>/dev/null || true
+          gh release upload "$TAG" out/LinuxBox-${{ matrix.name }}.apk --clobber
       - name: Save log to logs branch
         if: always()
         run: |
