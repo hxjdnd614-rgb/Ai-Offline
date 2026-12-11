@@ -22,5 +22,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".DesktopActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustNothing" />
+
     </application>
 </manifest>

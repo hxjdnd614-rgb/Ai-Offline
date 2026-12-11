@@ -1,6 +1,7 @@
 package com.example.linuxbox
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -61,6 +62,13 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 setOnClickListener { action() }
             }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        btn("Desktop") {
+            if (env.isInstalled()) {
+                startActivity(Intent(this@MainActivity, DesktopActivity::class.java))
+            } else {
+                append("Wait for the install to finish first.\n")
+            }
         }
         btn("Restart") { startShell() }
         btn("Clear") { out.text = "" }
