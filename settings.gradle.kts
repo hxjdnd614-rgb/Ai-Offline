@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Ail"
-include ':app'
+rootProject.name = "LinuxBox"
+include(":app")
