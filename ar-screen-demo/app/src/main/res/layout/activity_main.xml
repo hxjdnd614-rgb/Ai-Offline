@@ -12,7 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <!-- المشهد: الكاميرا + النافذة + أزرار التحكم -->
+        <!-- المشهد: الكاميرا + النوافذ + أزرار صغيرة -->
         <FrameLayout
             android:id="@+id/scene"
             android:layout_width="match_parent"
@@ -23,143 +23,57 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
 
-            <!-- النافذة العايمة -->
-            <WebView
-                android:id="@+id/panel"
-                android:layout_width="300dp"
-                android:layout_height="420dp"
-                android:layout_gravity="center" />
+            <!-- غطاء البيئة الافتراضية (فوق الكاميرا وتحت النوافذ) -->
+            <View
+                android:id="@+id/envCover"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/hint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="top"
+                android:layout_gravity="bottom"
                 android:background="#66000000"
                 android:gravity="center"
                 android:padding="4dp"
-                android:text="اقرص (إبهام + سبابة) على النافذة لتحريكها، وبيدين للتكبير"
+                android:text="اقرص بالإبهام والسبابة: اضغط/مرّر، وامسك الشريط تحت النافذة لتحريكها. بيدين للتكبير"
                 android:textColor="#FFFFFF"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
 
-            <!-- أزرار التحكم -->
             <LinearLayout
                 android:id="@+id/controls"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="bottom"
-                android:background="#99000000"
-                android:orientation="vertical"
-                android:padding="6dp">
+                android:layout_gravity="top"
+                android:background="#55000000"
+                android:orientation="horizontal"
+                android:padding="4dp">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <Button
+                    android:id="@+id/btnHome"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:text="الرئيسية" />
 
-                    <EditText
-                        android:id="@+id/urlInput"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:hint="رابط أو كلمة بحث"
-                        android:imeOptions="actionGo"
-                        android:inputType="textUri"
-                        android:maxLines="1"
-                        android:textColor="#FFFFFF"
-                        android:textColorHint="#AAAAAA" />
-
-                    <Button
-                        android:id="@+id/btnGo"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:minWidth="0dp"
-                        android:text="اذهب" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <Button
+                    android:id="@+id/btnRecenter"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:text="تمركز" />
 
-                    <Button
-                        android:id="@+id/btnRecenter"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="2"
-                        android:minWidth="0dp"
-                        android:text="تمركز" />
-
-                    <Button
-                        android:id="@+id/btnMinus"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minWidth="0dp"
-                        android:text="−" />
-
-                    <Button
-                        android:id="@+id/btnPlus"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minWidth="0dp"
-                        android:text="+" />
-
-                    <Button
-                        android:id="@+id/btnFlipY"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minWidth="0dp"
-                        android:text="↔" />
-
-                    <Button
-                        android:id="@+id/btnFlipX"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minWidth="0dp"
-                        android:text="↕" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <Button
+                    android:id="@+id/btnVr"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <Button
-                        android:id="@+id/btnVr"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="2"
-                        android:minWidth="0dp"
-                        android:text="وضع النظارة" />
-
-                    <Button
-                        android:id="@+id/btnVrZoom"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minWidth="0dp"
-                        android:text="تقريب" />
-
-                    <Button
-                        android:id="@+id/btnFovMinus"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minWidth="0dp"
-                        android:text="أبطئ" />
-
-                    <Button
-                        android:id="@+id/btnFovPlus"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minWidth="0dp"
-                        android:text="أسرع" />
-                </LinearLayout>
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:text="نظارة" />
             </LinearLayout>
         </FrameLayout>
     </FrameLayout>

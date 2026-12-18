@@ -1,12 +1,8 @@
 package com.example.arscreen
 
 import android.Manifest
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -18,7 +14,6 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.camera2.CameraCharacteristics
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -26,19 +21,18 @@ import android.os.SystemClock
 import android.util.Size
 import android.view.Choreographer
 import android.view.Gravity
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -69,17 +63,20 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sign
+import kotlin.math.sin
+import kotlin.math.cos
 import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
- * نسخة تجريبية 4:
- * - النافذة مثبتة في الفراغ (حساس الدوران + تعويض تأخر الكاميرا + مجال رؤية الكاميرا الحقيقي)
- * - تتبع اليد أسرع (GPU + دقة أقل + تنعيم ذكي)، وتقدر تمسك النافذة وتنقلها بالقرصة
- * - وضع النظارة (VR box)
+ * نسخة 5: نظام بأسلوب Apple Vision Pro فوق الكاميرا.
+ *  - صفحة رئيسية (Home View) بتطبيقات جوالك الحقيقية، ونوافذ زجاجية مثبتة في الغرفة
+ *  - تتحكم بيدك: قرصة = نقر، قرصة + سحب = تمرير، امسك الشريط تحت النافذة لتحريكها، قرصة باليدين = تكبير
+ *  - تطبيقاتك الحقيقية تشتغل على شاشة افتراضية (scrcpy + Shizuku) وتظهر داخل نافذة
+ *  - وضع النظارة (VR box) + بيئات افتراضية بدل الكاميرا
+ *  - أزرار الصوت = Digital Crown: رفع = الصفحة الرئيسية، خفض = تمركز، ضغطة طويلة على الخفض = خروج من النظارة
  */
-class MainActivity : AppCompatActivity(), SensorEventListener {
+class MainActivity : AppCompatActivity(), SensorEventListener, HomeUi.Callbacks {
 
     companion object {
         // مجال الرؤية الرأسي الافتراضي (درجات) لو ما قدرنا نقرأه من الكاميرا.
@@ -89,9 +86,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         private const val CAMERA_LATENCY_MS = 60L
 
         // قوة ميلان النافذة (تأثير ثلاثي الأبعاد). 0 = بدون ميلان.
-        private const val TILT = 0.8f
+        private const val TILT = 0f
 
-        private const val HOME = "https://m.youtube.com"
+        private const val WEB_HOME = "https://www.google.com"
         private const val MODEL = "hand_landmarker.task"
 
         // حساسية القرصة: النسبة بين مسافة (الإبهام-السبابة) وحجم الكف
@@ -100,31 +97,33 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
         // مستويات التقريب في وضع النظارة (1 = الصورة كاملة داخل العين)
         private val VR_ZOOMS = floatArrayOf(1f, 1.4f, 1.9f)
+
+        // الفاصل بين إطارين يتحللون لليد (ملي ثانية): إيقاف / اقتصادي / عادي
+        private val HAND_INTERVALS = longArrayOf(0L, 130L, 65L)
+        private val HAND_NAMES = arrayOf("تتبع اليد: إيقاف", "تتبع اليد: اقتصادي", "تتبع اليد: عادي")
     }
 
     private class Hand(val sx: Float, val sy: Float, val pinching: Boolean)
     private class Sample(val t: Long, val m: FloatArray)
+
+    private enum class G { NONE, MOVE, CONTENT, CLOSE, SCALE, WAIT }
 
     private lateinit var rootView: FrameLayout
     private lateinit var eyeA: FrameLayout
     private lateinit var eyeB: ImageView
     private lateinit var scene: FrameLayout
     private lateinit var controls: View
+    private lateinit var envCover: View
     private lateinit var previewView: PreviewView
-    private lateinit var panel: WebView
-    private lateinit var urlInput: EditText
     private lateinit var hint: TextView
     private lateinit var sensorManager: SensorManager
 
-    // ---- الشاشة الرئيسية (Home View) ----
-    private lateinit var home: HomeView
-    private lateinit var crown: View
-    private lateinit var envOverlay: EnvView
-    private var homeOpen = false
-    private var homeP = 0f // 0 = مقفولة، 1 = مفتوحة كاملة (للحركة)
-    private var homeAnim: ValueAnimator? = null
-    private var homeAnchor = floatArrayOf(0f, 1f, 0f)
-    private var homeUp = floatArrayOf(0f, 0f, 1f)
+    // ---- النوافذ ----
+    private val windows = ArrayList<GlassWindow>() // من الأسفل للأعلى
+    private lateinit var homeUi: HomeUi
+    private lateinit var home: GlassWindow
+    private var appWin: GlassWindow? = null
+    private var appView: VirtualAppView? = null
 
     // ---- الاتجاه ----
     // مصفوفة الدوران المستعملة (بعد تعويض التأخر): من إحداثيات الجهاز إلى العالم
@@ -132,14 +131,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private val history = ArrayDeque<Sample>()
     private var latestTs = 0L
     private var running = false
-
-    // اتجاه النافذة في العالم، واتجاه "الأعلى" الخاص بها
-    private var anchor = floatArrayOf(0f, 1f, 0f)
-    private var anchorUp = floatArrayOf(0f, 0f, 1f)
-    private var dragTarget: FloatArray? = null
-
     private var needRecenter = true
-    private var userScale = 1f
     private var flipX = 1f
     private var flipY = 1f
 
@@ -153,21 +145,41 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     @Volatile
     private var usingGpu = false
-    private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor { r ->
+        Thread {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            r.run()
+        }
+    }
+    private var handMode = 1
+
+    @Volatile
+    private var lastAnalyzeMs = 0L
     private var lastTs = 0L
     private val pinchState = BooleanArray(2)
     private val smX = FloatArray(2)
     private val smY = FloatArray(2)
     private val smValid = BooleanArray(2)
     private lateinit var dots: List<View>
+    private var lastPinchMs = 0L
 
-    private var dragging = false
-    private var grabDx = 0f
-    private var grabDy = 0f
-    private var scaling = false
+    // ---- حالة الإيماءة ----
+    private var g = G.NONE
+    private var gWin: GlassWindow? = null
+    private var gTarget: View? = null
+    private var gOffX = 0f
+    private var gOffY = 0f
+    private var gStartLX = 0f
+    private var gStartLY = 0f
+    private var gLastLX = 0f
+    private var gLastLY = 0f
+    private var gMoved = false
+    private var gDownTime = 0L
+    private var gGrabDx = 0f
+    private var gGrabDy = 0f
+    private var scaleWin: GlassWindow? = null
     private var startDist = 1f
     private var startScale = 1f
-    private var lastPinchMs = 0L
 
     // ---- وضع النظارة ----
     private var vrMode = false
@@ -206,61 +218,18 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         eyeB = findViewById(R.id.eyeB)
         scene = findViewById(R.id.scene)
         controls = findViewById(R.id.controls)
+        envCover = findViewById(R.id.envCover)
         previewView = findViewById(R.id.previewView)
-        panel = findViewById(R.id.panel)
-        urlInput = findViewById(R.id.urlInput)
         hint = findViewById(R.id.hint)
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
 
         fovCal = getSharedPreferences("ar", Context.MODE_PRIVATE).getFloat("fovCal", 1f)
+        handMode = getSharedPreferences("ar", Context.MODE_PRIVATE).getInt("handMode", 1).coerceIn(0, 2)
 
-        // TextureView بدل SurfaceView، عشان نقدر ننسخ الصورة للعين الثانية (PixelCopy)
-        previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        // SurfaceView: أخف بكثير على الجوالات الضعيفة
+        previewView.implementationMode = PreviewView.ImplementationMode.PERFORMANCE
 
         val dm = resources.displayMetrics
-        panel.cameraDistance = 6000f * dm.density
-        panel.setBackgroundColor(Color.WHITE)
-        panel.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            mediaPlaybackRequiresUserGesture = false
-            useWideViewPort = true
-            loadWithOverviewMode = true
-        }
-        panel.webViewClient = WebViewClient()
-        panel.loadUrl(HOME)
-
-        // البيئة (تغطي الكاميرا) ثم الشاشة الرئيسية فوق النافذة
-        envOverlay = EnvView(this).apply {
-            visibility = View.GONE
-            alpha = 0f
-        }
-        scene.addView(
-            envOverlay, scene.indexOfChild(panel),
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        )
-        home = HomeView(this, { app -> launchApp(app) }, { i -> setEnvironment(i) }).apply {
-            visibility = View.GONE
-        }
-        scene.addView(home, scene.indexOfChild(panel) + 1, FrameLayout.LayoutParams(1, 1, Gravity.CENTER))
-
-        // زر "التاج الرقمي": ضغطة = فتح/إغلاق الشاشة الرئيسية، ضغطة طويلة = إعادة تمركز
-        val crownSize = (48 * dm.density).toInt()
-        crown = CrownButton(this).apply {
-            setOnClickListener { toggleHome() }
-            setOnLongClickListener {
-                recenterAll()
-                true
-            }
-        }
-        scene.addView(
-            crown,
-            FrameLayout.LayoutParams(crownSize, crownSize, Gravity.TOP or Gravity.RIGHT).apply {
-                topMargin = (34 * dm.density).toInt()
-                rightMargin = (12 * dm.density).toInt()
-            }
-        )
-        Thread { loadApps() }.start()
 
         // نقاط تظهر مكان أصابع القرصة
         val dotSize = (28 * dm.density).toInt()
@@ -275,33 +244,23 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             }.also { scene.addView(it) }
         }
 
-        findViewById<Button>(R.id.btnGo).setOnClickListener { go() }
-        urlInput.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_GO) {
-                go()
-                true
-            } else false
-        }
+        // الصفحة الرئيسية
+        homeUi = HomeUi(this, this)
+        home = GlassWindow(this, "الرئيسية", 300, 380, homeUi.content, homeUi.ornament, 56, 180, 0xB0)
+        home.userScale = 0.85f
+        addWindow(home)
+
+        findViewById<Button>(R.id.btnHome).setOnClickListener { toggleHome() }
         findViewById<Button>(R.id.btnRecenter).setOnClickListener { needRecenter = true }
-        findViewById<Button>(R.id.btnMinus).setOnClickListener { userScale = max(0.4f, userScale * 0.9f) }
-        findViewById<Button>(R.id.btnPlus).setOnClickListener { userScale = min(2.5f, userScale * 1.1f) }
-        findViewById<Button>(R.id.btnFlipY).setOnClickListener { flipY = -flipY }
-        findViewById<Button>(R.id.btnFlipX).setOnClickListener { flipX = -flipX }
         findViewById<Button>(R.id.btnVr).setOnClickListener { setVr(true) }
-        findViewById<Button>(R.id.btnVrZoom).setOnClickListener { cycleVrZoom() }
-        findViewById<Button>(R.id.btnFovMinus).setOnClickListener { adjustFov(0.97f) }
-        findViewById<Button>(R.id.btnFovPlus).setOnClickListener { adjustFov(1.03f) }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                when {
-                    homeOpen -> closeHome()
-                    vrMode -> setVr(false)
-                    panel.canGoBack() -> panel.goBack()
-                    else -> {
-                        isEnabled = false
-                        onBackPressedDispatcher.onBackPressed()
-                    }
+                if (vrMode) {
+                    setVr(false)
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
                 }
             }
         })
@@ -317,18 +276,238 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
-    /** البعد البؤري بالبكسل على الشاشة (الضلع الطويل للحساس يطابق ارتفاع الصورة المعروضة). */
-    private fun focalPx(): Float {
-        val pw = previewView.width.toFloat()
-        val ph = previewView.height.toFloat()
-        val displayedLong = max(ph, pw * 4f / 3f)
-        return focalRatio * fovCal * displayedLong
+    // ------------------------------------------------------------------ النوافذ
+
+    private fun addWindow(w: GlassWindow) {
+        w.cameraDistance = 6000f * resources.displayMetrics.density
+        scene.addView(w, w.sceneLp())
+        windows.add(w)
+        fixZ()
     }
 
-    private fun adjustFov(factor: Float) {
+    /** يخلي الأزرار والنقاط فوق النوافذ. */
+    private fun fixZ() {
+        hint.bringToFront()
+        controls.bringToFront()
+        dots.forEach { it.bringToFront() }
+    }
+
+    private fun raise(w: GlassWindow) {
+        if (windows.lastOrNull() !== w) {
+            windows.remove(w)
+            windows.add(w)
+            w.bringToFront()
+            fixZ()
+        }
+    }
+
+    private fun forwardWorld(): FloatArray? {
+        val fx = -rot[2]
+        val fy = -rot[5]
+        val fz = -rot[8]
+        return if (abs(fz) > 0.95f) null else floatArrayOf(fx, fy, fz)
+    }
+
+    private fun yawRotate(v: FloatArray, a: Float): FloatArray {
+        val c = cos(a)
+        val s = sin(a)
+        return floatArrayOf(v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2])
+    }
+
+    private fun placeFront(w: GlassWindow) {
+        w.setAnchor(forwardWorld() ?: floatArrayOf(0f, 1f, 0f))
+        w.dragTarget = null
+    }
+
+    /** يوزّع النوافذ الظاهرة أمامك جنب بعض. */
+    private fun recenterAll(): Boolean {
+        val f = forwardWorld() ?: return false
+        val vis = windows.filter { it.visibility == View.VISIBLE }
+        vis.forEachIndexed { i, w ->
+            val off = (i - (vis.size - 1) / 2f) * 0.5f
+            w.setAnchor(yawRotate(f, off))
+            w.dragTarget = null
+        }
+        return true
+    }
+
+    private fun toggleHome() {
+        if (home.visibility == View.VISIBLE) {
+            home.visibility = View.GONE
+        } else {
+            home.visibility = View.VISIBLE
+            placeFront(home)
+            raise(home)
+        }
+    }
+
+    private fun closeWindow(w: GlassWindow) {
+        when {
+            w === home -> {
+                home.visibility = View.GONE
+                return
+            }
+            w === appWin -> {
+                appView?.shutdown()
+                appWin = null
+                appView = null
+            }
+            w.content is WebView -> (w.content as WebView).destroy()
+        }
+        scene.removeView(w)
+        windows.remove(w)
+    }
+
+    private fun item(label: String, action: () -> Unit): Pair<String, () -> Unit> = Pair(label, action)
+
+    private fun makeOrnament(items: List<Pair<String, () -> Unit>>): LinearLayout {
+        val d = resources.displayMetrics.density
+        val o = LinearLayout(this)
+        o.orientation = LinearLayout.VERTICAL
+        o.gravity = Gravity.CENTER
+        o.setPadding((4 * d).toInt(), (6 * d).toInt(), (4 * d).toInt(), (6 * d).toInt())
+        o.background = GradientDrawable().apply {
+            cornerRadius = 24 * d
+            setColor(0xCC2A2A2E.toInt())
+            setStroke(d.toInt().coerceAtLeast(1), 0x44FFFFFF)
+        }
+        items.forEach { (label, action) ->
+            val t = TextView(this)
+            t.text = label
+            t.setTextColor(Color.WHITE)
+            t.textSize = 22f
+            t.gravity = Gravity.CENTER
+            t.isClickable = true
+            t.setOnClickListener { action() }
+            o.addView(t, LinearLayout.LayoutParams((44 * d).toInt(), (44 * d).toInt()))
+        }
+        return o
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createWebWindow(): GlassWindow {
+        val wv = WebView(this)
+        wv.setBackgroundColor(Color.WHITE)
+        wv.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            useWideViewPort = true
+            loadWithOverviewMode = true
+        }
+        wv.webViewClient = WebViewClient()
+        wv.loadUrl(WEB_HOME)
+        val orn = makeOrnament(listOf(item("‹") { if (wv.canGoBack()) wv.goBack() }, item("⌂") { toggleHome() }))
+        val w = GlassWindow(this, "المتصفح", 300, 420, wv, orn, 48, 104)
+        w.userScale = 0.85f
+        return w
+    }
+
+    // ------------------------------------------------------ HomeUi.Callbacks
+
+    override fun openBrowser() {
+        val w = createWebWindow()
+        w.setAnchor(home.anchor)
+        addWindow(w)
+        home.visibility = View.GONE
+    }
+
+    override fun openApp(app: HomeUi.AppEntry) {
+        if (!ShizukuShell.granted()) {
+            Toast.makeText(
+                this,
+                "لتشغيل تطبيقاتك الحقيقية لازم Shizuku شغال وفيه إذن (من الإعدادات)",
+                Toast.LENGTH_LONG
+            ).show()
+            homeUi.showPage(2)
+            return
+        }
+        val at = home.anchor.copyOf()
+        var w = appWin
+        if (w == null) {
+            val v = VirtualAppView(this)
+            val orn = makeOrnament(listOf(item("‹") { appView?.back() }, item("⌂") { toggleHome() }))
+            w = GlassWindow(this, "جوالي", 270, 480, v, orn, 48, 104, 0xFF, false)
+            w.userScale = 0.8f
+            w.setAnchor(at)
+            addWindow(w)
+            appWin = w
+            appView = v
+        } else {
+            w.visibility = View.VISIBLE
+            w.setAnchor(at)
+            raise(w)
+        }
+        appView?.launch(app.pkg)
+        home.visibility = View.GONE
+    }
+
+    override fun setEnvironment(i: Int) {
+        val colors = when (i) {
+            1 -> intArrayOf(0xFF05060F.toInt(), 0xFF1B1F3B.toInt())
+            2 -> intArrayOf(0xFF1E1B3A.toInt(), 0xFFFF7E5F.toInt())
+            3 -> intArrayOf(0xFF001E3C.toInt(), 0xFF2A7B9B.toInt())
+            else -> null
+        }
+        if (colors == null) {
+            envCover.visibility = View.GONE
+        } else {
+            envCover.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors)
+            envCover.visibility = View.VISIBLE
+        }
+    }
+
+    override fun enterVr() {
+        setVr(true)
+    }
+
+    override fun adjustFov(factor: Float) {
         fovCal = (fovCal * factor).coerceIn(0.6f, 1.6f)
         getSharedPreferences("ar", Context.MODE_PRIVATE).edit().putFloat("fovCal", fovCal).apply()
         Toast.makeText(this, "معايرة الحركة: ${(fovCal * 100).toInt()}%", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun recenter() {
+        needRecenter = true
+    }
+
+    override fun requestShizuku() {
+        if (!ShizukuShell.available()) {
+            Toast.makeText(this, "Shizuku مو شغال. افتحه وشغّله أول", Toast.LENGTH_LONG).show()
+        } else {
+            ShizukuShell.requestPermission()
+        }
+    }
+
+    override fun openShizukuApp() {
+        val i = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+        if (i != null) startActivity(i)
+        else Toast.makeText(this, "Shizuku مو منصّب. نزّله من GitHub أو Play", Toast.LENGTH_LONG).show()
+    }
+
+    override fun handModeLabel(): String = HAND_NAMES[handMode]
+
+    override fun cycleHandMode(): String {
+        handMode = (handMode + 1) % 3
+        getSharedPreferences("ar", Context.MODE_PRIVATE).edit().putInt("handMode", handMode).apply()
+        if (handMode == 0) handleHands(emptyList())
+        return HAND_NAMES[handMode]
+    }
+
+    override fun statusText(): String {
+        val shizuku = when {
+            ShizukuShell.granted() -> "✓ شغال وفيه إذن"
+            ShizukuShell.available() -> "⚠ شغال لكن بدون إذن (اضغط إعطاء إذن)"
+            else -> "✗ مو شغال (افتح Shizuku وشغّله)"
+        }
+        val server = try {
+            assets.open("scrcpy-server.jar").close()
+            "✓ موجود"
+        } catch (e: Exception) {
+            "✗ ناقص (أعد البناء من GitHub)"
+        }
+        val hand = if (landmarker != null) (if (usingGpu) "✓ (GPU)" else "✓ (CPU)") else "✗ النموذج ناقص"
+        return "تشغيل التطبيقات الحقيقية:\nShizuku: $shizuku\nسيرفر الشاشة: $server\nتتبع اليد: $hand\nالمعايرة: ${(fovCal * 100).toInt()}%"
     }
 
     // ------------------------------------------------------------ وضع النظارة
@@ -339,10 +518,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         if (on) {
             Toast.makeText(
                 this,
-                "ركّب الجوال في النظارة. رفع الصوت = خروج، خفض الصوت = تقريب",
+                "ركّب الجوال في النظارة. رفع الصوت = الرئيسية، ضغطة طويلة على خفض الصوت = خروج",
                 Toast.LENGTH_LONG
             ).show()
-            // بعد ما تركّب الجوال، نعيد تمركز النافذة قدامك
+            // بعد ما تركّب الجوال، نعيد تمركز النوافذ قدامك
             mainHandler.postDelayed({ needRecenter = true }, 3000)
         }
     }
@@ -375,7 +554,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
             controls.visibility = View.GONE
             hint.visibility = View.GONE
-            crown.visibility = View.GONE
             analysisExtraRot = 90 * vrDir
             startMirror()
         } else {
@@ -392,7 +570,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             eyeB.visibility = View.GONE
             controls.visibility = View.VISIBLE
             hint.visibility = View.VISIBLE
-            crown.visibility = View.VISIBLE
             analysisExtraRot = 0
         }
     }
@@ -437,26 +614,43 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 if (mirrorRunning && result == PixelCopy.SUCCESS) {
                     eyeB.setImageBitmap(target)
                 }
-                mainHandler.postDelayed(mirrorRunnable, 8)
+                mainHandler.postDelayed(mirrorRunnable, 33)
             }, mainHandler)
         } catch (e: IllegalArgumentException) {
             mainHandler.postDelayed(mirrorRunnable, 100)
         }
     }
 
+    // أزرار الصوت = Digital Crown
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> {
-                setVr(!vrMode)
+                if ((event?.repeatCount ?: 0) == 0) toggleHome()
                 return true
             }
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                // في وضع النظارة: خفض الصوت = زر التاج (فتح/إغلاق الشاشة الرئيسية)
-                if (vrMode) toggleHome() else needRecenter = true
+                event?.startTracking()
                 return true
             }
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (vrMode) setVr(false) else cycleVrZoom()
+            return true
+        }
+        return super.onKeyLongPress(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            val canceled = (event?.flags ?: 0) and KeyEvent.FLAG_CANCELED_LONG_PRESS != 0
+            if (!canceled) needRecenter = true
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
     }
 
     // ------------------------------------------------------------------ اليد
@@ -485,12 +679,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     /** يشتغل على خيط التحليل. نجرب المعالج الرسومي (أسرع) وإذا فشل نرجع للمعالج العادي. */
     private fun setupHandLandmarker() {
         try {
-            landmarker = buildLandmarker(Delegate.GPU)
-            usingGpu = true
+            // المعالج العادي أول: أثبت على الجوالات الضعيفة
+            landmarker = buildLandmarker(Delegate.CPU)
+            usingGpu = false
         } catch (e: Exception) {
             try {
-                landmarker = buildLandmarker(Delegate.CPU)
-                usingGpu = false
+                landmarker = buildLandmarker(Delegate.GPU)
+                usingGpu = true
             } catch (e2: Exception) {
                 landmarker = null
                 runOnUiThread {
@@ -516,10 +711,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private fun analyze(proxy: ImageProxy) {
         val lm = landmarker
-        if (lm == null) {
+        val nowMs = SystemClock.uptimeMillis()
+        if (lm == null || handMode == 0 || nowMs - lastAnalyzeMs < HAND_INTERVALS[handMode]) {
             proxy.close()
             return
         }
+        lastAnalyzeMs = nowMs
         try {
             val bmp = proxy.toBitmap()
             val deg = ((proxy.imageInfo.rotationDegrees + analysisExtraRot) % 360 + 360) % 360
@@ -601,7 +798,32 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         runOnUiThread { handleHands(hands) }
     }
 
-    private fun handleHands(hands: List<Hand>) {
+    // ------------------------------------------------------------ إيماءات اليد
+
+    private fun hitTest(sx: Float, sy: Float): Pair<GlassWindow, GlassWindow.Hit>? {
+        val sw = scene.width.toFloat()
+        val sh = scene.height.toFloat()
+        for (i in windows.indices.reversed()) {
+            val w = windows[i]
+            if (w.visibility != View.VISIBLE || w.alpha < 0.5f) continue
+            val l = w.mapToLocal(sx, sy, sw, sh)
+            val h = w.hit(l[0], l[1]) ?: continue
+            return Pair(w, h)
+        }
+        return null
+    }
+
+    private fun sendTouch(action: Int, lx: Float, ly: Float) {
+        val t = gTarget ?: return
+        val now = SystemClock.uptimeMillis()
+        if (action == MotionEvent.ACTION_DOWN) gDownTime = now
+        val ev = MotionEvent.obtain(gDownTime, now, action, lx - gOffX, ly - gOffY, 0)
+        ev.source = InputDevice.SOURCE_TOUCHSCREEN
+        t.dispatchTouchEvent(ev)
+        ev.recycle()
+    }
+
+    private fun updateDots(hands: List<Hand>) {
         for (i in 0 until 2) {
             val dot = dots[i]
             if (i < hands.size) {
@@ -615,28 +837,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 dot.visibility = View.GONE
             }
         }
+    }
 
-        // الشاشة الرئيسية مفتوحة: اليد تتحكم فيها (نظر = تمرير، قرصة = نقر، قرصة وسحب = تقليب)
-        if (homeOpen) {
-            dragging = false
-            scaling = false
-            val cx = previewView.width / 2f + home.translationX
-            val cy = previewView.height / 2f + home.translationY
-            val th = Math.toRadians(home.rotation.toDouble())
-            val cs = Math.cos(th).toFloat()
-            val sn = Math.sin(th).toFloat()
-            val s = max(home.scaleX, 0.01f)
-            home.onHands(hands.map { h ->
-                val dx = h.sx - cx
-                val dy = h.sy - cy
-                HandPoint(
-                    (dx * cs + dy * sn) / s + home.width / 2f,
-                    (-dx * sn + dy * cs) / s + home.height / 2f,
-                    h.pinching
-                )
-            })
-            return
-        }
+    private fun handleHands(hands: List<Hand>) {
+        updateDots(hands)
 
         val now = SystemClock.uptimeMillis()
         val pinching = hands.filter { it.pinching }
@@ -644,51 +848,111 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
         when {
             pinching.size >= 2 -> {
-                dragging = false
-                val d = hypot(pinching[0].sx - pinching[1].sx, pinching[0].sy - pinching[1].sy)
-                if (!scaling) {
-                    scaling = true
-                    startDist = max(d, 1f)
-                    startScale = userScale
+                val dist = hypot(pinching[0].sx - pinching[1].sx, pinching[0].sy - pinching[1].sy)
+                if (g != G.SCALE) {
+                    endGesture(true)
+                    g = G.SCALE
+                    val mx = (pinching[0].sx + pinching[1].sx) / 2f
+                    val my = (pinching[0].sy + pinching[1].sy) / 2f
+                    scaleWin = hitTest(mx, my)?.first
+                        ?: hitTest(pinching[0].sx, pinching[0].sy)?.first
+                        ?: hitTest(pinching[1].sx, pinching[1].sy)?.first
+                    startDist = max(dist, 1f)
+                    startScale = scaleWin?.userScale ?: 1f
                 } else {
-                    userScale = (startScale * d / startDist).coerceIn(0.4f, 2.5f)
+                    scaleWin?.let { it.userScale = (startScale * dist / startDist).coerceIn(0.4f, 2.5f) }
                 }
             }
             pinching.size == 1 -> {
-                scaling = false
                 val p = pinching[0]
-                val cx = previewView.width / 2f + panel.translationX
-                val cy = previewView.height / 2f + panel.translationY
-                if (!dragging) {
-                    // نبدأ الإمساك لو القرصة قريبة من النافذة (هامش واسع عشان يكون الإمساك سهل)
-                    val halfW = panel.width * userScale / 2f * 1.8f
-                    val halfH = panel.height * userScale / 2f * 1.8f
-                    if (abs(p.sx - cx) < halfW && abs(p.sy - cy) < halfH) {
-                        dragging = true
-                        grabDx = cx - p.sx
-                        grabDy = cy - p.sy
-                    }
-                } else {
-                    dragPanelTo(p.sx + grabDx, p.sy + grabDy)
+                when (g) {
+                    G.NONE -> beginGesture(p)
+                    G.SCALE -> g = G.WAIT // رجعنا ليد وحدة: ننتظر تفلت قبل أي إيماءة جديدة
+                    G.WAIT -> {}
+                    else -> continueGesture(p)
                 }
             }
             else -> {
-                // نمهل 200 ملي ثانية قبل ما نفلت النافذة، عشان لو ضاعت القرصة لإطار واحد ما تنفلت
-                if (now - lastPinchMs > 200) {
-                    dragging = false
-                    scaling = false
-                }
+                // نمهل 120 ملي ثانية قبل الإفلات، عشان لو ضاعت القرصة لإطار واحد ما تنفلت
+                if (now - lastPinchMs > 120) endGesture(false)
             }
         }
     }
 
+    private fun beginGesture(p: Hand) {
+        val hit = hitTest(p.sx, p.sy)
+        if (hit == null) {
+            g = G.WAIT
+            return
+        }
+        val w = hit.first
+        val h = hit.second
+        raise(w)
+        gWin = w
+        when (h.zone) {
+            GlassWindow.Zone.CLOSE -> g = G.CLOSE
+            GlassWindow.Zone.GRAB -> {
+                g = G.MOVE
+                gGrabDx = scene.width / 2f + w.translationX - p.sx
+                gGrabDy = scene.height / 2f + w.translationY - p.sy
+            }
+            else -> {
+                g = G.CONTENT
+                gTarget = h.target
+                gMoved = false
+                val l = w.mapToLocal(p.sx, p.sy, scene.width.toFloat(), scene.height.toFloat())
+                gOffX = l[0] - h.vx
+                gOffY = l[1] - h.vy
+                gStartLX = l[0]
+                gStartLY = l[1]
+                gLastLX = l[0]
+                gLastLY = l[1]
+                sendTouch(MotionEvent.ACTION_DOWN, l[0], l[1])
+            }
+        }
+    }
+
+    private fun continueGesture(p: Hand) {
+        val w = gWin ?: return
+        when (g) {
+            G.MOVE -> dragWindowTo(w, p.sx + gGrabDx, p.sy + gGrabDy)
+            G.CONTENT -> {
+                val l = w.mapToLocal(p.sx, p.sy, scene.width.toFloat(), scene.height.toFloat())
+                val slop = 12f * resources.displayMetrics.density
+                if (!gMoved && hypot(l[0] - gStartLX, l[1] - gStartLY) > slop) gMoved = true
+                if (gMoved) {
+                    gLastLX = l[0]
+                    gLastLY = l[1]
+                    sendTouch(MotionEvent.ACTION_MOVE, l[0], l[1])
+                }
+            }
+            else -> {}
+        }
+    }
+
+    private fun endGesture(cancel: Boolean) {
+        when (g) {
+            G.CONTENT -> {
+                if (cancel) {
+                    sendTouch(MotionEvent.ACTION_CANCEL, gLastLX, gLastLY)
+                } else {
+                    sendTouch(MotionEvent.ACTION_UP, if (gMoved) gLastLX else gStartLX, if (gMoved) gLastLY else gStartLY)
+                }
+            }
+            G.CLOSE -> if (!cancel) gWin?.let { closeWindow(it) }
+            else -> {}
+        }
+        g = G.NONE
+        gWin = null
+        gTarget = null
+        gMoved = false
+    }
+
     /** يحدد الاتجاه الجديد للنافذة بحيث يصير مركزها عند نقطة المشهد (px, py). الحركة تتنعّم كل إطار. */
-    private fun dragPanelTo(px: Float, py: Float) {
+    private fun dragWindowTo(w: GlassWindow, px: Float, py: Float) {
         val f = focalPx()
-        val cx = previewView.width / 2f
-        val cy = previewView.height / 2f
-        val x = (px - cx) / f
-        val y = -(py - cy) / f
+        val x = (px - scene.width / 2f) / f
+        val y = -(py - scene.height / 2f) / f
         val z = -1f
         val n = sqrt(x * x + y * y + z * z)
         val dx = x / n
@@ -698,16 +962,35 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val wx = rot[0] * dx + rot[1] * dy + rot[2] * dz
         val wy = rot[3] * dx + rot[4] * dy + rot[5] * dz
         val wz = rot[6] * dx + rot[7] * dy + rot[8] * dz
-        dragTarget = floatArrayOf(wx, wy, wz)
+        w.dragTarget = floatArrayOf(wx, wy, wz)
     }
 
     // ---------------------------------------------------------------- الكاميرا
+
+    /** البعد البؤري بالبكسل على الشاشة (الضلع الطويل للحساس يطابق ارتفاع الصورة المعروضة). */
+    private fun focalPx(): Float {
+        val pw = previewView.width.toFloat()
+        val ph = previewView.height.toFloat()
+        val displayedLong = max(ph, pw * 4f / 3f)
+        return focalRatio * fovCal * displayedLong
+    }
 
     private fun startCamera() {
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
             val provider = future.get()
-            val preview = Preview.Builder().build().also {
+            val preview = Preview.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder()
+                        .setResolutionStrategy(
+                            ResolutionStrategy(
+                                Size(1024, 768),
+                                ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER
+                            )
+                        )
+                        .build()
+                )
+                .build().also {
                 it.setSurfaceProvider(previewView.surfaceProvider)
             }
             // دقة صغيرة لتحليل اليد = أسرع
@@ -716,7 +999,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     ResolutionSelector.Builder()
                         .setResolutionStrategy(
                             ResolutionStrategy(
-                                Size(480, 360),
+                                Size(320, 240),
                                 ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER
                             )
                         )
@@ -735,7 +1018,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }, ContextCompat.getMainExecutor(this))
     }
 
-    /** نقرأ البعد البؤري وحجم الحساس من الكاميرا نفسها، عشان تثبيت النافذة يكون دقيق. */
+    /** نقرأ البعد البؤري وحجم الحساس من الكاميرا نفسها، عشان تثبيت النوافذ يكون دقيق. */
     @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
     private fun readCameraFocal(info: CameraInfo) {
         try {
@@ -756,32 +1039,18 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
-    private fun go() {
-        var t = urlInput.text.toString().trim()
-        if (t.isEmpty()) return
-        t = when {
-            t.startsWith("http://") || t.startsWith("https://") -> t
-            t.contains(" ") || !t.contains(".") -> "https://www.google.com/search?q=" + Uri.encode(t)
-            else -> "https://$t"
-        }
-        panel.loadUrl(t)
-        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.hideSoftInputFromWindow(urlInput.windowToken, 0)
-        urlInput.clearFocus()
-    }
-
     // ------------------------------------------------------------ دورة الحياة
 
     override fun onResume() {
         super.onResume()
-        panel.onResume()
+        windows.forEach { (it.content as? WebView)?.onResume() }
         // نفضّل حساس اللعب (جيروسكوب + تسارع بدون بوصلة): أنعم وأسرع وما يقفز
         val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
             ?: sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         if (sensor == null) {
             Toast.makeText(this, "جوالك ما فيه حساس دوران", Toast.LENGTH_LONG).show()
         } else {
-            sensorManager.registerListener(this, sensor, 5000) // 200 مرة بالثانية
+            sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
         }
         needRecenter = true
         running = true
@@ -796,18 +1065,19 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         Choreographer.getInstance().removeFrameCallback(frameCallback)
         mirrorRunning = false
         mainHandler.removeCallbacks(mirrorRunnable)
-        panel.onPause()
+        windows.forEach { (it.content as? WebView)?.onPause() }
     }
 
     override fun onDestroy() {
         mirrorRunning = false
         mainHandler.removeCallbacksAndMessages(null)
+        appView?.shutdown()
         analysisExecutor.execute {
             landmarker?.close()
             landmarker = null
         }
         analysisExecutor.shutdown()
-        panel.destroy()
+        windows.forEach { (it.content as? WebView)?.destroy() }
         super.onDestroy()
     }
 
@@ -840,7 +1110,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         System.arraycopy(chosen.m, 0, rot, 0, 9)
 
         // في وضع النظارة: نعرف اتجاه تدوير الجوال تلقائياً.
-        // لو محور X للجهاز يشير للأعلى فالجوال مقلوب لليسار (القمة يسار) والمشهد يدور مع عقارب الساعة.
         if (vrMode) {
             val x = history.last().m[6]
             if (abs(x) > 0.6f) {
@@ -852,209 +1121,27 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             }
         }
 
-        if (needRecenter && recenter()) {
-            needRecenter = false
-            dragTarget = null
-        }
+        if (needRecenter && recenterAll()) needRecenter = false
 
-        // تحريك النافذة بنعومة نحو مكان اليد (اليد ~25 إطار بالثانية، والشاشة 60+)
-        val t = dragTarget
-        if (t != null) {
-            val nx = anchor[0] + (t[0] - anchor[0]) * 0.4f
-            val ny = anchor[1] + (t[1] - anchor[1]) * 0.4f
-            val nz = anchor[2] + (t[2] - anchor[2]) * 0.4f
-            val n = sqrt(nx * nx + ny * ny + nz * nz)
-            if (n > 1e-4f) setAnchor(nx / n, ny / n, nz / n)
-            if (!dragging && abs(t[0] - anchor[0]) + abs(t[1] - anchor[1]) + abs(t[2] - anchor[2]) < 0.002f) {
-                dragTarget = null
-            }
-        }
+        for (w in windows) {
+            if (w.visibility != View.VISIBLE) continue
 
-        updatePanel()
-        updateHome()
-    }
-
-    // ------------------------------------------------------ الشاشة الرئيسية (Home View)
-
-    private fun toggleHome() {
-        if (homeOpen) closeHome() else openHome()
-    }
-
-    private fun openHome() {
-        if (homeOpen) return
-        homeOpen = true
-        placeHome()
-        val w = (previewView.width * 0.94f).toInt()
-        home.layoutParams = FrameLayout.LayoutParams(w, (w * 0.8f).toInt(), Gravity.CENTER)
-        home.visibility = View.VISIBLE
-        home.onOpened()
-        animateHome(1f, 380)
-    }
-
-    private fun closeHome() {
-        if (!homeOpen) return
-        homeOpen = false
-        home.clearHover()
-        animateHome(0f, 260)
-    }
-
-    private fun animateHome(target: Float, ms: Long) {
-        homeAnim?.cancel()
-        val a = ValueAnimator.ofFloat(homeP, target)
-        var cancelled = false
-        a.duration = ms
-        a.interpolator = DecelerateInterpolator()
-        a.addUpdateListener {
-            homeP = it.animatedValue as Float
-            home.alpha = homeP
-        }
-        a.addListener(object : AnimatorListenerAdapter() {
-            override fun onAnimationCancel(animation: Animator) {
-                cancelled = true
-            }
-
-            override fun onAnimationEnd(animation: Animator) {
-                if (!cancelled && target == 0f) home.visibility = View.GONE
-            }
-        })
-        homeAnim = a
-        a.start()
-    }
-
-    /** الشاشة الرئيسية تظهر قدامك وتثبت في مكانها بالغرفة (زي visionOS). */
-    private fun placeHome() {
-        var fx = -rot[2]
-        var fy = -rot[5]
-        var fz = -rot[8]
-        if (sqrt(fx * fx + fy * fy + fz * fz) < 0.5f) {
-            fx = 0f
-            fy = 1f
-            fz = 0f
-        }
-        if (abs(fz) > 0.96f) {
-            val s = sqrt(1f - 0.96f * 0.96f)
-            val h = hypot(fx, fy)
-            if (h > 1e-4f) {
-                fx = fx / h * s
-                fy = fy / h * s
-            } else {
-                fx = s
-                fy = 0f
-            }
-            fz = 0.96f * sign(fz)
-        }
-        homeAnchor = floatArrayOf(fx, fy, fz)
-        val ux = -fz * fx
-        val uy = -fz * fy
-        val uz = 1f - fz * fz
-        val len = sqrt(ux * ux + uy * uy + uz * uz)
-        homeUp = floatArrayOf(ux / len, uy / len, uz / len)
-    }
-
-    private fun updateHome() {
-        if (home.visibility != View.VISIBLE) {
-            if (panel.alpha != 1f) panel.alpha = 1f
-            return
-        }
-        val a = toDevice(homeAnchor)
-        val u = toDevice(homeUp)
-        val depth = -a[2]
-        if (depth < 0.1f) {
-            home.alpha = 0f
-            return
-        }
-        val f = focalPx()
-        home.translationX = f * a[0] / depth
-        home.translationY = -f * a[1] / depth
-        home.rotation = Math.toDegrees(atan2(u[0], u[1]).toDouble()).toFloat()
-        val s = 0.86f + 0.14f * homeP
-        home.scaleX = s
-        home.scaleY = s
-        home.alpha = homeP
-        // النافذة اللي ورا تبهت وتصغر شوي (مثل visionOS)
-        panel.alpha = 1f - 0.6f * homeP
-    }
-
-    private fun recenterAll() {
-        needRecenter = true
-        if (homeOpen) placeHome()
-        Toast.makeText(this, "تمركز", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun setEnvironment(i: Int) {
-        envOverlay.animate().cancel()
-        if (i == 0) {
-            envOverlay.animate().alpha(0f).setDuration(500).withEndAction {
-                envOverlay.visibility = View.GONE
-            }.start()
-        } else {
-            envOverlay.def = ENVS[i]
-            envOverlay.visibility = View.VISIBLE
-            envOverlay.animate().alpha(1f).setDuration(600).start()
-        }
-    }
-
-    private fun launchApp(app: AppEntry) {
-        val intent = packageManager.getLaunchIntentForPackage(app.pkg)
-        if (intent == null) {
-            Toast.makeText(this, "ما نقدر نفتح ${app.label}", Toast.LENGTH_SHORT).show()
-            return
-        }
-        closeHome()
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            startActivity(intent)
-        } catch (e: Exception) {
-            Toast.makeText(this, "ما نقدر نفتح ${app.label}", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    /** يجيب التطبيقات اللي تتفتح من الشاشة الرئيسية للجوال، مرتبة بالاسم. */
-    private fun loadApps() {
-        try {
-            val pm = packageManager
-            val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            val list = pm.queryIntentActivities(query, 0)
-            val apps = list
-                .filter { it.activityInfo.packageName != packageName }
-                .distinctBy { it.activityInfo.packageName }
-                .mapNotNull { ri ->
-                    try {
-                        AppEntry(
-                            ri.loadLabel(pm).toString(),
-                            ri.activityInfo.packageName,
-                            renderIcon(ri.loadIcon(pm), 192)
-                        )
-                    } catch (e: Exception) {
-                        null
-                    }
+            // تحريك النافذة بنعومة نحو مكان اليد (اليد ~25 إطار بالثانية، والشاشة 60+)
+            val t = w.dragTarget
+            if (t != null) {
+                val a = w.anchor
+                val nx = a[0] + (t[0] - a[0]) * 0.4f
+                val ny = a[1] + (t[1] - a[1]) * 0.4f
+                val nz = a[2] + (t[2] - a[2]) * 0.4f
+                val n = sqrt(nx * nx + ny * ny + nz * nz)
+                if (n > 1e-4f) w.setAnchor(nx / n, ny / n, nz / n)
+                val holding = g == G.MOVE && gWin === w
+                if (!holding && abs(t[0] - a[0]) + abs(t[1] - a[1]) + abs(t[2] - a[2]) < 0.002f) {
+                    w.dragTarget = null
                 }
-                .sortedBy { it.label.lowercase() }
-            runOnUiThread { home.setApps(apps) }
-        } catch (e: Exception) {
-            runOnUiThread { home.setApps(emptyList()) }
+            }
+            updateWindow(w)
         }
-    }
-
-    /** يثبت النافذة في الاتجاه اللي تشوفه الكاميرا الحين. */
-    private fun recenter(): Boolean {
-        // اتجاه الكاميرا الخلفية = -Z للجهاز، محوّل إلى إحداثيات العالم
-        return setAnchor(-rot[2], -rot[5], -rot[8])
-    }
-
-    /** يضبط اتجاه النافذة في العالم (متجه وحدة) و"أعلاها". */
-    private fun setAnchor(fx: Float, fy: Float, fz: Float): Boolean {
-        if (abs(fz) > 0.97f) return false // شبه عمودي، ما نثبت
-
-        anchor = floatArrayOf(fx, fy, fz)
-
-        // الأعلى للنافذة = الأعلى في العالم مع جعله عمودياً على اتجاه النافذة
-        val ux = -fz * fx
-        val uy = -fz * fy
-        val uz = 1f - fz * fz
-        val len = sqrt(ux * ux + uy * uy + uz * uz)
-        anchorUp = floatArrayOf(ux / len, uy / len, uz / len)
-        return true
     }
 
     /** يحوّل متجهاً من العالم إلى إحداثيات الجهاز (R transpose). */
@@ -1064,24 +1151,34 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         rot[2] * v[0] + rot[5] * v[1] + rot[8] * v[2]
     )
 
-    private fun updatePanel() {
-        val a = toDevice(anchor)
-        val u = toDevice(anchorUp)
+    private fun updateWindow(w: GlassWindow) {
+        val a = toDevice(w.anchor)
+        val u = toDevice(w.anchorUp)
         val depth = -a[2] // الكاميرا تنظر باتجاه -Z
 
         if (depth < 0.1f) {
-            if (panel.visibility != View.INVISIBLE) panel.visibility = View.INVISIBLE
+            if (w.alpha != 0f) w.alpha = 0f
             return
         }
-        if (panel.visibility != View.VISIBLE) panel.visibility = View.VISIBLE
+        if (w.alpha != 1f) w.alpha = 1f
 
+        // نحدّث الخصائص فقط لو تغيّرت فعلاً، عشان ما نعيد رسم الشاشة بلا فايدة (يريّح الجوال الضعيف)
         val f = focalPx()
-        panel.translationX = f * a[0] / depth
-        panel.translationY = -f * a[1] / depth
-        panel.rotation = Math.toDegrees(atan2(u[0], u[1]).toDouble()).toFloat()
-        panel.rotationY = flipY * TILT * Math.toDegrees(atan2(a[0], depth).toDouble()).toFloat()
-        panel.rotationX = flipX * TILT * Math.toDegrees(atan2(a[1], depth).toDouble()).toFloat()
-        panel.scaleX = userScale
-        panel.scaleY = userScale
+        val tx = f * a[0] / depth
+        val ty = -f * a[1] / depth
+        val rz = Math.toDegrees(atan2(u[0], u[1]).toDouble()).toFloat()
+        if (abs(tx - w.translationX) > 0.3f) w.translationX = tx
+        if (abs(ty - w.translationY) > 0.3f) w.translationY = ty
+        if (abs(rz - w.rotation) > 0.05f) w.rotation = rz
+        if (TILT != 0f) {
+            val ry = flipY * TILT * Math.toDegrees(atan2(a[0], depth).toDouble()).toFloat()
+            val rx = flipX * TILT * Math.toDegrees(atan2(a[1], depth).toDouble()).toFloat()
+            if (abs(ry - w.rotationY) > 0.1f) w.rotationY = ry
+            if (abs(rx - w.rotationX) > 0.1f) w.rotationX = rx
+        }
+        if (w.scaleX != w.userScale) {
+            w.scaleX = w.userScale
+            w.scaleY = w.userScale
+        }
     }
 }
