@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.example.arscreen"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 34
         versionCode = 1
         versionName = "0.1"
