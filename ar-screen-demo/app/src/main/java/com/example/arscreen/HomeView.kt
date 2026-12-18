@@ -501,7 +501,7 @@ class PagerHost(ctx: Context) : FrameLayout(ctx) {
     private var anim: ValueAnimator? = null
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
 
-    fun setCount(n: Int) {
+    fun setPages(n: Int) {
         count = n
         page = page.coerceIn(0, max(0, n - 1))
         pos = page.toFloat()
@@ -812,7 +812,7 @@ class HomeView(
             all.add(cells)
         }
         pageCells = all
-        pager.setCount(chunks.size)
+        pager.setPages(chunks.size)
         emptyTv.visibility = if (apps.isEmpty()) View.VISIBLE else View.GONE
         if (apps.isEmpty() && width > 0) emptyTv.text = "ما لقينا تطبيقات"
     }
