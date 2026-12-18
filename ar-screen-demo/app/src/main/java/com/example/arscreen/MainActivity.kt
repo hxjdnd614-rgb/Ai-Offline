@@ -1,8 +1,12 @@
 package com.example.arscreen
 
 import android.Manifest
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -26,6 +30,7 @@ import android.view.KeyEvent
 import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
@@ -64,6 +69,7 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sqrt
 import kotlin.math.tan
 
@@ -109,6 +115,16 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var urlInput: EditText
     private lateinit var hint: TextView
     private lateinit var sensorManager: SensorManager
+
+    // ---- الشاشة الرئيسية (Home View) ----
+    private lateinit var home: HomeView
+    private lateinit var crown: View
+    private lateinit var envOverlay: EnvView
+    private var homeOpen = false
+    private var homeP = 0f // 0 = مقفولة، 1 = مفتوحة كاملة (للحركة)
+    private var homeAnim: ValueAnimator? = null
+    private var homeAnchor = floatArrayOf(0f, 1f, 0f)
+    private var homeUp = floatArrayOf(0f, 0f, 1f)
 
     // ---- الاتجاه ----
     // مصفوفة الدوران المستعملة (بعد تعويض التأخر): من إحداثيات الجهاز إلى العالم
@@ -214,6 +230,38 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         panel.webViewClient = WebViewClient()
         panel.loadUrl(HOME)
 
+        // البيئة (تغطي الكاميرا) ثم الشاشة الرئيسية فوق النافذة
+        envOverlay = EnvView(this).apply {
+            visibility = View.GONE
+            alpha = 0f
+        }
+        scene.addView(
+            envOverlay, scene.indexOfChild(panel),
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+        home = HomeView(this, { app -> launchApp(app) }, { i -> setEnvironment(i) }).apply {
+            visibility = View.GONE
+        }
+        scene.addView(home, scene.indexOfChild(panel) + 1, FrameLayout.LayoutParams(1, 1, Gravity.CENTER))
+
+        // زر "التاج الرقمي": ضغطة = فتح/إغلاق الشاشة الرئيسية، ضغطة طويلة = إعادة تمركز
+        val crownSize = (48 * dm.density).toInt()
+        crown = CrownButton(this).apply {
+            setOnClickListener { toggleHome() }
+            setOnLongClickListener {
+                recenterAll()
+                true
+            }
+        }
+        scene.addView(
+            crown,
+            FrameLayout.LayoutParams(crownSize, crownSize, Gravity.TOP or Gravity.RIGHT).apply {
+                topMargin = (34 * dm.density).toInt()
+                rightMargin = (12 * dm.density).toInt()
+            }
+        )
+        Thread { loadApps() }.start()
+
         // نقاط تظهر مكان أصابع القرصة
         val dotSize = (28 * dm.density).toInt()
         dots = List(2) {
@@ -247,6 +295,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
+                    homeOpen -> closeHome()
                     vrMode -> setVr(false)
                     panel.canGoBack() -> panel.goBack()
                     else -> {
@@ -326,6 +375,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
             controls.visibility = View.GONE
             hint.visibility = View.GONE
+            crown.visibility = View.GONE
             analysisExtraRot = 90 * vrDir
             startMirror()
         } else {
@@ -342,6 +392,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             eyeB.visibility = View.GONE
             controls.visibility = View.VISIBLE
             hint.visibility = View.VISIBLE
+            crown.visibility = View.VISIBLE
             analysisExtraRot = 0
         }
     }
@@ -400,7 +451,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 return true
             }
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                if (vrMode) cycleVrZoom() else needRecenter = true
+                // في وضع النظارة: خفض الصوت = زر التاج (فتح/إغلاق الشاشة الرئيسية)
+                if (vrMode) toggleHome() else needRecenter = true
                 return true
             }
         }
@@ -562,6 +614,28 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             } else {
                 dot.visibility = View.GONE
             }
+        }
+
+        // الشاشة الرئيسية مفتوحة: اليد تتحكم فيها (نظر = تمرير، قرصة = نقر، قرصة وسحب = تقليب)
+        if (homeOpen) {
+            dragging = false
+            scaling = false
+            val cx = previewView.width / 2f + home.translationX
+            val cy = previewView.height / 2f + home.translationY
+            val th = Math.toRadians(home.rotation.toDouble())
+            val cs = Math.cos(th).toFloat()
+            val sn = Math.sin(th).toFloat()
+            val s = max(home.scaleX, 0.01f)
+            home.onHands(hands.map { h ->
+                val dx = h.sx - cx
+                val dy = h.sy - cy
+                HandPoint(
+                    (dx * cs + dy * sn) / s + home.width / 2f,
+                    (-dx * sn + dy * cs) / s + home.height / 2f,
+                    h.pinching
+                )
+            })
+            return
         }
 
         val now = SystemClock.uptimeMillis()
@@ -797,6 +871,169 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
 
         updatePanel()
+        updateHome()
+    }
+
+    // ------------------------------------------------------ الشاشة الرئيسية (Home View)
+
+    private fun toggleHome() {
+        if (homeOpen) closeHome() else openHome()
+    }
+
+    private fun openHome() {
+        if (homeOpen) return
+        homeOpen = true
+        placeHome()
+        val w = (previewView.width * 0.94f).toInt()
+        home.layoutParams = FrameLayout.LayoutParams(w, (w * 0.8f).toInt(), Gravity.CENTER)
+        home.visibility = View.VISIBLE
+        home.onOpened()
+        animateHome(1f, 380)
+    }
+
+    private fun closeHome() {
+        if (!homeOpen) return
+        homeOpen = false
+        home.clearHover()
+        animateHome(0f, 260)
+    }
+
+    private fun animateHome(target: Float, ms: Long) {
+        homeAnim?.cancel()
+        val a = ValueAnimator.ofFloat(homeP, target)
+        var cancelled = false
+        a.duration = ms
+        a.interpolator = DecelerateInterpolator()
+        a.addUpdateListener {
+            homeP = it.animatedValue as Float
+            home.alpha = homeP
+        }
+        a.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationCancel(animation: Animator) {
+                cancelled = true
+            }
+
+            override fun onAnimationEnd(animation: Animator) {
+                if (!cancelled && target == 0f) home.visibility = View.GONE
+            }
+        })
+        homeAnim = a
+        a.start()
+    }
+
+    /** الشاشة الرئيسية تظهر قدامك وتثبت في مكانها بالغرفة (زي visionOS). */
+    private fun placeHome() {
+        var fx = -rot[2]
+        var fy = -rot[5]
+        var fz = -rot[8]
+        if (sqrt(fx * fx + fy * fy + fz * fz) < 0.5f) {
+            fx = 0f
+            fy = 1f
+            fz = 0f
+        }
+        if (abs(fz) > 0.96f) {
+            val s = sqrt(1f - 0.96f * 0.96f)
+            val h = hypot(fx, fy)
+            if (h > 1e-4f) {
+                fx = fx / h * s
+                fy = fy / h * s
+            } else {
+                fx = s
+                fy = 0f
+            }
+            fz = 0.96f * sign(fz)
+        }
+        homeAnchor = floatArrayOf(fx, fy, fz)
+        val ux = -fz * fx
+        val uy = -fz * fy
+        val uz = 1f - fz * fz
+        val len = sqrt(ux * ux + uy * uy + uz * uz)
+        homeUp = floatArrayOf(ux / len, uy / len, uz / len)
+    }
+
+    private fun updateHome() {
+        if (home.visibility != View.VISIBLE) {
+            if (panel.alpha != 1f) panel.alpha = 1f
+            return
+        }
+        val a = toDevice(homeAnchor)
+        val u = toDevice(homeUp)
+        val depth = -a[2]
+        if (depth < 0.1f) {
+            home.alpha = 0f
+            return
+        }
+        val f = focalPx()
+        home.translationX = f * a[0] / depth
+        home.translationY = -f * a[1] / depth
+        home.rotation = Math.toDegrees(atan2(u[0], u[1]).toDouble()).toFloat()
+        val s = 0.86f + 0.14f * homeP
+        home.scaleX = s
+        home.scaleY = s
+        home.alpha = homeP
+        // النافذة اللي ورا تبهت وتصغر شوي (مثل visionOS)
+        panel.alpha = 1f - 0.6f * homeP
+    }
+
+    private fun recenterAll() {
+        needRecenter = true
+        if (homeOpen) placeHome()
+        Toast.makeText(this, "تمركز", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun setEnvironment(i: Int) {
+        envOverlay.animate().cancel()
+        if (i == 0) {
+            envOverlay.animate().alpha(0f).setDuration(500).withEndAction {
+                envOverlay.visibility = View.GONE
+            }.start()
+        } else {
+            envOverlay.def = ENVS[i]
+            envOverlay.visibility = View.VISIBLE
+            envOverlay.animate().alpha(1f).setDuration(600).start()
+        }
+    }
+
+    private fun launchApp(app: AppEntry) {
+        val intent = packageManager.getLaunchIntentForPackage(app.pkg)
+        if (intent == null) {
+            Toast.makeText(this, "ما نقدر نفتح ${app.label}", Toast.LENGTH_SHORT).show()
+            return
+        }
+        closeHome()
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(this, "ما نقدر نفتح ${app.label}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** يجيب التطبيقات اللي تتفتح من الشاشة الرئيسية للجوال، مرتبة بالاسم. */
+    private fun loadApps() {
+        try {
+            val pm = packageManager
+            val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val list = pm.queryIntentActivities(query, 0)
+            val apps = list
+                .filter { it.activityInfo.packageName != packageName }
+                .distinctBy { it.activityInfo.packageName }
+                .mapNotNull { ri ->
+                    try {
+                        AppEntry(
+                            ri.loadLabel(pm).toString(),
+                            ri.activityInfo.packageName,
+                            renderIcon(ri.loadIcon(pm), 192)
+                        )
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+                .sortedBy { it.label.lowercase() }
+            runOnUiThread { home.setApps(apps) }
+        } catch (e: Exception) {
+            runOnUiThread { home.setApps(emptyList()) }
+        }
     }
 
     /** يثبت النافذة في الاتجاه اللي تشوفه الكاميرا الحين. */
