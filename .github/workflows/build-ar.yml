@@ -38,9 +38,10 @@ jobs:
           # Maven Central sometimes answers 429 (rate limit): retry a few times
           for attempt in 1 2 3 4; do
             echo "=== attempt $attempt ===" | tee -a "$RUNNER_TEMP/build.log"
-            if gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/build.log"; then
-              if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then exit 0; fi
-            fi
+            gradle assembleDebug --no-daemon 2>&1 | tee "$RUNNER_TEMP/attempt.log" | tee -a "$RUNNER_TEMP/build.log"
+            if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then exit 0; fi
+            # a Kotlin compile error will not fix itself: stop retrying
+            if grep -q "^e: \|Compilation error" "$RUNNER_TEMP/attempt.log"; then exit 1; fi
             sleep $((attempt * 45))
           done
           exit 1
@@ -65,7 +66,8 @@ jobs:
       - name: Save log to logs branch
         if: always()
         run: |
-          sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/build.log" 2>/dev/null | cut -c1-300 | tail -n 150 > /tmp/t.log || true
+          sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/build.log" > /tmp/clean.log 2>/dev/null || true
+          { echo "== compile errors =="; grep -E '^(e|w): ' /tmp/clean.log | grep '^e: ' | cut -c1-400 | head -60; echo "== tail =="; cut -c1-300 /tmp/clean.log | tail -n 40; } > /tmp/t.log || true
           git config user.name github-actions
           git config user.email actions@github.com
           git checkout --orphan logs-tmp
