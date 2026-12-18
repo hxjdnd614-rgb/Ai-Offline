@@ -1,0 +1,68 @@
+name: Build AR Screen APK
+on:
+  push:
+    branches: [main, master]
+    paths: ['ar-screen-demo/**', '.github/workflows/build-ar.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      # build outside the repo tree so Gradle ignores the root settings.gradle
+      - name: Copy project out of the repo tree
+        run: cp -r ar-screen-demo "$RUNNER_TEMP/ar"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        working-directory: ${{ runner.temp }}/ar
+        run: |
+          # Maven Central sometimes answers 429 (rate limit): retry a few times
+          for attempt in 1 2 3 4; do
+            echo "=== attempt $attempt ===" | tee -a "$RUNNER_TEMP/build.log"
+            if gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/build.log"; then
+              if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then exit 0; fi
+            fi
+            sleep $((attempt * 45))
+          done
+          exit 1
+      - name: Rename APK
+        run: |
+          mkdir -p out
+          cp "$RUNNER_TEMP/ar/app/build/outputs/apk/debug/app-debug.apk" out/ARScreen.apk
+          ls -lh out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ARScreen-apk
+          path: out/ARScreen.apk
+      - name: Publish APK as a GitHub Release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ar-screen-v${{ github.run_number }}"
+          gh release create "$TAG" --title "AR Screen v${{ github.run_number }}" \
+            --notes "AR Screen demo APK (floating web window anchored in space)." 2>/dev/null || true
+          gh release upload "$TAG" out/ARScreen.apk --clobber
+      - name: Save log to logs branch
+        if: always()
+        run: |
+          sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/build.log" 2>/dev/null | cut -c1-300 | tail -n 150 > /tmp/t.log || true
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git checkout --orphan logs-tmp
+          git rm -rf . -q
+          cp /tmp/t.log build_tail.log
+          git add build_tail.log
+          git commit -q -m "ar build log"
+          git push -f origin logs-tmp:ar-logs
